@@ -1,16 +1,50 @@
-# React + Vite
+# OJ Service (daily-farm-service)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+PWA (React + Vite) para services de tambos, sobre Firebase (Auth, Firestore, Storage, Functions, Hosting).
 
-Currently, two official plugins are available:
+## Ambientes
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+| Alias | Proyecto | Uso |
+|---|---|---|
+| `dev` (default) | `dairy-farm-service-dev` | pruebas, copia de prod (passwords `dev1234`) |
+| `prod` | `dairy-farm-service` | producción |
 
-## React Compiler
+Config web en `.env.development` / `.env.production` (no se suben; plantilla en `.env.example`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Comandos
 
-## Expanding the ESLint configuration
+```bash
+npm install                # instala también functions/
+npm run dev                # app contra dev
+npm test                   # tests unitarios (dominio: CUIT, ledger, fotos)
+npm run test:rules         # tests de reglas Firestore/Storage en emulador (necesita Java)
+npm run emulators          # Auth/Firestore/Storage/Functions locales; con `npm run dev:emulators`
+npm run deploy:dev         # hosting + reglas + índices + storage + functions a dev
+npm run deploy:prod        # SOLO hosting a prod (reglas/functions en prod: a mano, ver abajo)
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Fase S0: autenticación en dos pasos
+
+**Paso A (esta versión).** Login con Firebase Auth (email sintético `<usuario>@dfs.local`, la pantalla sigue
+pidiendo usuario y contraseña). Las reglas (`firestore.rules`, `legacyMode() = true`) siguen aceptando la app
+vieja en las colecciones existentes; las colecciones nuevas (`clients`, `accounts`, `movements`, `config`…)
+ya son estrictas. Alta/baja/contraseña de usuarios pasa por Functions (`functions/index.js`).
+
+Orden para un ambiente:
+
+1. Backup (`npm run db:dump:prod` en prod).
+2. Deploy de Functions y reglas: `firebase deploy --only functions,firestore,storage -P <alias>`.
+3. Migrar cuentas: `npm run users:migrate -- --project <id>` (simulación) y luego con `--apply`.
+   Usa la misma contraseña de cada uno; si tiene menos de 6 caracteres genera una temporal
+   (queda en `~/dfs-backups/temp-passwords-<id>.txt`). Es idempotente.
+4. Deploy de hosting. Smoke test: login, service **sin conexión** y sincronizarlo, checklist y materiales,
+   finalizar, exportar Excel, editar tambo y planilla, ABM de usuarios.
+5. Esperar a que todos tengan la versión nueva (`users.appVersion`) y sin borradores pendientes.
+
+**Paso B (más adelante, fuera de horario).** `legacyMode()` → `false` en `firestore.rules`,
+`LEGACY_LOGIN = false` y `REQUIRE_AUTH_SESSION = true` en `src/services/session.js`, deploy, y
+`npm run users:migrate -- --project <id> --purge-passwords --apply` para borrar las contraseñas en texto plano.
+
+## Backups
+
+`bash scripts/firestore-backup-schedules.sh <project-id> [--apply]`: backup diario (7 días) + semanal (14 semanas).

@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ClipboardList, Factory, History, Settings, LogOut, Search, Bell, User, ChevronLeft, Play, Wifi, WifiOff, AlertTriangle } from 'lucide-react';
 import { Cow } from './Icons';
 import { useEffect, useState } from 'react';
+import { logout } from '../services/session';
 
 const Layout = () => {
   const location = useLocation();
@@ -40,8 +41,7 @@ const Layout = () => {
       alert('No puedes cerrar sesión sin conexión a internet. Los datos pendientes podrían perderse.');
       return;
     }
-    localStorage.removeItem('df_user');
-    navigate('/login');
+    logout().finally(() => navigate('/login'));
   };
 
   const NavItem = ({ to, icon: Icon, label }) => (

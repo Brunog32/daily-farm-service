@@ -1,8 +1,10 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, enableIndexedDbPersistence } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { getFirestore, enableIndexedDbPersistence, connectFirestoreEmulator } from "firebase/firestore";
+import { getAuth, connectAuthEmulator } from "firebase/auth";
+import { getStorage, connectStorageEmulator } from "firebase/storage";
+import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
 
-// These values should be provided by the user in a .env file
+// Configuración por ambiente: .env.development (dev) / .env.production (prod). Ver .env.example.
 const firebaseConfig = {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "mock-api-key",
     authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "mock-auth-domain",
@@ -16,6 +18,16 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
+const storage = getStorage(app);
+const functions = getFunctions(app, 'us-central1');
+
+// Emuladores locales (npm run emulators + VITE_USE_EMULATORS=true): nunca tocan datos reales.
+if (import.meta.env.VITE_USE_EMULATORS === 'true') {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+}
 
 // Enable offline persistence
 enableIndexedDbPersistence(db).catch((err) => {
@@ -28,4 +40,4 @@ enableIndexedDbPersistence(db).catch((err) => {
     }
 });
 
-export { db, auth };
+export { app, db, auth, storage, functions };

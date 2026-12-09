@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Reglas de Cloud Storage (fase S0). Fotos de services, urgencias, establecimientos y repuestos.
+// Ruta: photos/{entity}/{entityId}/{fileName}. Tests: npm run test:rules (emulador).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function userPath() { return /databases/(default)/documents/users/$(request.auth.uid); }
+    function isActive() {
+      return request.auth != null
+        && firestore.exists(userPath())
+        && firestore.get(userPath()).data.get('active', true) != false;
+    }
+    function isAdmin() {
+      return isActive()
+        && (request.auth.token.get('role', '') == 'admin' || firestore.get(userPath()).data.get('role', '') == 'admin');
+    }
+
+    match /photos/{entity}/{entityId}/{fileName} {
+      allow read: if isActive();
+      // Solo imágenes, hasta 8 MB (se comprimen en el dispositivo a ~200-400 KB). No se pisan fotos existentes.
+      allow create: if isActive() && resource == null
+        && entity in ['services', 'urgencias', 'tambos', 'parts', 'earthworks']
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Todo lo demás, cerrado.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
