@@ -1,4 +1,4 @@
-// Datos del establecimiento (M1/M9): tambo, repuestos e insumos con fotos, y pendientes.
+// Datos del establecimiento (M1/M9): tambo, instalaciones (componentes con fotos) y pendientes.
 // Las escrituras no se esperan cuando no hace falta, así funcionan sin señal (Firestore las encola).
 import {
     arrayRemove, arrayUnion, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch,
@@ -14,36 +14,30 @@ export const watchTambo = (id, cb, onError) =>
 export const updateTambo = (id, patch) =>
     updateDoc(doc(db, 'tambos', id), { ...patch, updatedAt: new Date().toISOString() });
 
-// ---------- Repuestos e insumos del tambo ----------
+// ---------- Instalaciones: componentes del tambo (planilla + repuestos/insumos, con fotos) ----------
 
-export const watchParts = (tamboId, cb) =>
-    onSnapshot(collection(db, 'tambos', tamboId, 'parts'), (s) => {
-        cb(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')));
-    }, (e) => { console.warn('parts', e); cb([]); });
+export const watchComponents = (tamboId, cb) =>
+    onSnapshot(collection(db, 'tambos', tamboId, 'components'), (s) => {
+        cb(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, (e) => { console.warn('components', e); cb([]); });
 
-export const newPartId = (tamboId) => doc(collection(db, 'tambos', tamboId, 'parts')).id;
+export const newComponentId = (tamboId) => `manual-${doc(collection(db, 'tambos', tamboId, 'components')).id}`;
 
-export const savePart = (tamboId, partId, data, user) => {
-    const clean = {
-        name: String(data.name || '').trim(),
-        kind: data.kind === 'insumo' ? 'insumo' : 'repuesto',
-        brand: String(data.brand || '').trim(),
-        model: String(data.model || '').trim(),
-        quantity: data.quantity === '' || data.quantity == null ? null : Number(data.quantity),
-        notes: String(data.notes || '').trim(),
-        updatedAt: new Date().toISOString(),
-        updatedBy: user || '',
-    };
-    return setDoc(doc(db, 'tambos', tamboId, 'parts', partId), clean, { merge: true });
+/** Alta o edición a mano (técnico o admin). Sin await en la UI: funciona sin señal. */
+export const saveComponent = (tamboId, componentId, clean, user, { isNew = false } = {}) => {
+    const now = new Date().toISOString();
+    const data = { ...clean, updatedAt: now, updatedBy: user || '' };
+    if (isNew) Object.assign(data, { source: 'manual', photos: [], missingFromPlanilla: false, order: 1e6, createdAt: now });
+    return setDoc(doc(db, 'tambos', tamboId, 'components', componentId), data, { merge: true });
 };
 
-export const addPartPhotos = (tamboId, partId, refs) =>
-    setDoc(doc(db, 'tambos', tamboId, 'parts', partId), { photos: arrayUnion(...refs), updatedAt: new Date().toISOString() }, { merge: true });
+export const addComponentPhotos = (tamboId, componentId, refs) =>
+    setDoc(doc(db, 'tambos', tamboId, 'components', componentId), { photos: arrayUnion(...refs), updatedAt: new Date().toISOString() }, { merge: true });
 
-export const removePartPhoto = (tamboId, partId, photo) =>
-    updateDoc(doc(db, 'tambos', tamboId, 'parts', partId), { photos: arrayRemove(photo) });
+export const removeComponentPhoto = (tamboId, componentId, photo) =>
+    updateDoc(doc(db, 'tambos', tamboId, 'components', componentId), { photos: arrayRemove(photo) });
 
-export const deletePart = (tamboId, partId) => deleteDoc(doc(db, 'tambos', tamboId, 'parts', partId));
+export const deleteComponent = (tamboId, componentId) => deleteDoc(doc(db, 'tambos', tamboId, 'components', componentId));
 
 // ---------- Pendientes del tambo ----------
 

@@ -206,3 +206,28 @@ a.s1-tambo-card:hover { border-color: #5558fa55; }
 /* Aviso de por qué no se puede editar (rol o ancho de pantalla) */
 .s1-edit-blocked { display: flex; align-items: flex-start; gap: 6px; background: var(--s1-info-bg); border-radius: 8px; padding: 8px 10px; margin: 4px 0 12px; line-height: 1.4; }
 .s1-edit-blocked svg { flex: none; margin-top: 2px; }
+
+/* Instalaciones unificadas: componentes por sistema */
+.s1-comp-toolbar { flex-wrap: wrap; }
+.s1-comp-toolbar .s1-search { flex: 1 1 260px; }
+.s1-comp-group { padding-bottom: 8px; }
+.s1-comp-group-head { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 0; min-height: 40px; cursor: pointer; color: #111; text-align: left; }
+.s1-comp-group-head h3 { margin: 0; font-size: 1rem; font-weight: 900; flex: 1; }
+.s1-comp-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.s1-comp { border-top: 1px solid #f2f2f2; }
+.s1-comp-row { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 10px 2px; min-height: 48px; cursor: pointer; text-align: left; color: #111; flex-wrap: wrap; }
+.s1-comp-row:hover { background: #fafafa; }
+.s1-comp-row svg { flex: none; color: var(--s1-label); }
+.s1-comp-label { font-weight: 800; font-size: 0.9rem; flex: 1 1 180px; min-width: 0; }
+.s1-comp-value { font-size: 0.85rem; color: #334155; flex: 2 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.s1-comp-photos { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: var(--s1-info); }
+.s1-comp-body { padding: 4px 4px 16px 26px; display: flex; flex-direction: column; gap: 10px; }
+.s1-comp-form { margin: 0; }
+.s1-danger-btn { color: var(--s1-danger) !important; }
+.s1-planilla-history ul { margin: 8px 0 0; padding-left: 18px; font-size: 0.85rem; color: #334155; }
+.s1-planilla-history li { margin: 4px 0; }
+@media (max-width: 640px) {
+  .s1-comp-body { padding-left: 4px; }
+  .s1-comp-value { flex-basis: 100%; padding-left: 24px; }
+}
+.s1-card .s1-muted .s1-link-btn, .s1-planilla-history .s1-link-btn { color: var(--s1-info); padding: 0 4px; }

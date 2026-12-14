@@ -39,4 +39,20 @@ describe('storage.rules', () => {
         await assertFails(deleteObject(ref(st('tec1'), path)));
         await assertSucceeds(deleteObject(ref(st('admin1'), path)));
     });
+
+    it('fotos de componentes de instalaciones: las sube el técnico', async () => {
+        await assertSucceeds(uploadBytes(ref(st('tec1'), 'photos/components/t1--gas/a.jpg'), jpg, { contentType: 'image/jpeg' }));
+    });
+
+    it('planilla original (.xlsx): solo admin sube, no se pisa ni se borra', async () => {
+        const xlsx = new Uint8Array([0x50, 0x4b, 3, 4]);
+        const type = { contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+        await assertFails(uploadBytes(ref(st('tec1'), 'planillas/t1/p1.xlsx'), xlsx, type));
+        const r = ref(st('admin1'), 'planillas/t1/p1.xlsx');
+        await assertSucceeds(uploadBytes(r, xlsx, type));
+        await assertSucceeds(getBytes(ref(st('tec1'), 'planillas/t1/p1.xlsx')));
+        await assertFails(uploadBytes(r, xlsx, type));
+        await assertFails(deleteObject(r));
+        await assertFails(uploadBytes(ref(st('admin1'), 'planillas/t1/x.exe'), xlsx, type));
+    });
 });

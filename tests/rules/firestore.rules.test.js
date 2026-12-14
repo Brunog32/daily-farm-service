@@ -141,6 +141,30 @@ for (const strict of [false, true]) {
             await assertSucceeds(deleteDoc(doc(as('admin1'), 'tambos/t1/parts/p1')));
         });
 
+        it('componentes de instalaciones: técnico carga y edita valor/marca/modelo, solo admin borra', async () => {
+            const tec = as('tec1');
+            const path = 'tambos/t1/components/equipo-de-frio--gas';
+            await assertSucceeds(setDoc(doc(tec, path), { system: 'EQUIPO DE FRIO', label: 'Gas', value: 'R22', photos: [] }));
+            await assertSucceeds(updateDoc(doc(tec, path), { value: 'R404A', brand: 'X', model: 'Y' }));
+            await assertSucceeds(getDocs(collection(tec, 'tambos/t1/components')));
+            if (strict) {
+                await assertFails(deleteDoc(doc(tec, path)));
+                await assertFails(getDocs(collection(anon(), 'tambos/t1/components')));
+            }
+            await assertSucceeds(deleteDoc(doc(as('admin1'), path)));
+        });
+
+        it('historial de planillas: solo admin crea, nadie edita ni borra', async () => {
+            const path = 'tambos/t1/planillas/p1';
+            if (strict) await assertFails(setDoc(doc(as('tec1'), path), { fileName: 'a.xlsx' }));
+            await assertSucceeds(setDoc(doc(as('admin1'), path), { fileName: 'a.xlsx' }));
+            await assertSucceeds(getDocs(collection(as('tec1'), 'tambos/t1/planillas')));
+            if (strict) {
+                await assertFails(updateDoc(doc(as('admin1'), path), { fileName: 'b.xlsx' }));
+                await assertFails(deleteDoc(doc(as('admin1'), path)));
+            }
+        });
+
         it('pendientes: se crean y resuelven, pero no se reescribe el texto ni el origen', async () => {
             const tec = as('tec1');
             const ref = doc(tec, 'tambos/t1/pendings/pe1');

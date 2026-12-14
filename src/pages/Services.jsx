@@ -4,6 +4,7 @@ import { useServices } from '../hooks/useServices';
 import { useChecklists } from '../hooks/useChecklists';
 import { exportServiceToExcel, getServiceExcelBase64 } from '../utils/exporter';
 import { collection, getDocs, query, where } from 'firebase/firestore';
+import { componentsToSpecs } from '../domain/components';
 import { db } from '../services/firebase';
 import ClosingSummary from '../components/ClosingSummary';
 
@@ -53,19 +54,21 @@ const Services = () => {
     const loadTamboSpecs = async (tamboId) => {
         if (!tamboId) return null;
         try {
-            const snap = await getDocs(query(collection(db, 'tambo_templates'), where('tamboId', '==', tamboId)));
-            if (snap.empty) return null;
-            const templateData = snap.docs[0].data();
-            if (!templateData.specs) return null;
+            const [snap, comps] = await Promise.all([
+                getDocs(query(collection(db, 'tambo_templates'), where('tamboId', '==', tamboId))),
+                getDocs(collection(db, 'tambos', tamboId, 'components')).catch(() => null),
+            ]);
             const merged = {};
-            Object.values(templateData.specs).forEach(sheetData => {
+            const templateData = snap.empty ? null : snap.docs[0].data();
+            Object.values(templateData?.specs || {}).forEach(sheetData => {
                 if (Array.isArray(sheetData)) {
                     sheetData.forEach(({ label, value }) => { merged[label] = value; });
                 } else {
                     Object.assign(merged, sheetData);
                 }
             });
-            return merged;
+            // Lo editado en la app sobre cada componente gana sobre la planilla.
+            return componentsToSpecs(comps ? comps.docs.map((d) => d.data()) : [], Object.keys(merged).length ? merged : null);
         } catch {
             return null;
         }

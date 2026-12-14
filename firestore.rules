@@ -64,6 +64,20 @@ service cloud.firestore {
         allow delete: if isAdmin();
       }
 
+      // Instalaciones (M1 unificado): componentes de la planilla + repuestos/insumos, con fotos.
+      // Técnico y admin cargan y editan (decisión del cliente); borrar es solo de admin.
+      match /components/{componentId} {
+        allow read, create, update: if isActive();
+        allow delete: if isAdmin();
+      }
+
+      // Historial de planillas subidas (el .xlsx original queda en Storage). Solo admin sube; no se edita.
+      match /planillas/{planillaId} {
+        allow read: if isActive();
+        allow create: if isAdmin();
+        allow update, delete: if false;
+      }
+
       // Pendientes que dejan los services (M9). Se crean y resuelven al finalizar un service.
       match /pendings/{pendingId} {
         allow read, create: if isActive();

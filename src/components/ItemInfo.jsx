@@ -51,7 +51,7 @@ const ItemInfo = ({ item, specValue, tamboParts = [] }) => {
                             <span className="s1-label">Cargado en este tambo</span>
                             {parts.map((p) => (
                                 <div key={p.id} className="s1-info-part">
-                                    <p>{[p.name, p.brand, p.model].filter(Boolean).join(' · ')}{p.notes ? ` — ${p.notes}` : ''}</p>
+                                    <p>{[p.label || p.name, p.value, p.brand, p.model].filter(Boolean).join(' · ')}{p.notes ? ` — ${p.notes}` : ''}</p>
                                     {p.photos?.length > 0 && <PhotoGallery photos={p.photos} />}
                                 </div>
                             ))}

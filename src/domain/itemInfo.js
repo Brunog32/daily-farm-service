@@ -42,13 +42,13 @@ export const ITEM_TYPE_SPECS = {
     'resistencias': 'Potencia y rosca de las resistencias del termotanque.',
 };
 
-/** Repuestos/insumos cargados para este tambo (M1) cuyo nombre coincide con el ítem. */
+/** Componentes del tambo (M1: planilla + repuestos/insumos) cuyo nombre coincide con el ítem. */
 export const matchingParts = (item, parts = []) => {
     const base = baseItemName(typeof item === 'string' ? item : item?.name);
     if (!base) return [];
     const words = base.split(' ').filter((w) => w.length > 2);
     return parts.filter((p) => {
-        const name = strip(`${p.name || ''} ${p.model || ''}`);
+        const name = strip(`${p.label || p.name || ''} ${p.model || ''}`);
         return name.includes(base) || (words.length > 0 && words.every((w) => name.includes(w)));
     });
 };

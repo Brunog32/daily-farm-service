@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { X, Save, MapPin, Loader2, User, Building2, UploadCloud, FileSpreadsheet, Trash2, CheckCircle2, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import { doc, getDoc, addDoc, updateDoc, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
-import ExcelJS from 'exceljs';
+import { uploadPlanilla } from '../services/planillas';
+import { getCachedUser } from '../services/session';
 
 const TamboSettings = ({ id, onClose, onSuccess }) => {
     const [loading, setLoading] = useState(id ? true : false);
@@ -55,63 +56,12 @@ const TamboSettings = ({ id, onClose, onSuccess }) => {
 
         setUploading(true);
         try {
-            const workbook = new ExcelJS.Workbook();
-            const arrayBuffer = await file.arrayBuffer();
-            await workbook.xlsx.load(arrayBuffer);
-
-            // Estructura esperada: col B = label, col C = valor, múltiples hojas temáticas
-            const specs = {};
-            let totalFields = 0;
-
-            const getCellText = (cell) => {
-                const v = cell.value;
-                if (v === null || v === undefined) return '';
-                if (typeof v === 'string') return v.trim();
-                if (typeof v === 'number') return String(v);
-                if (typeof v === 'object') {
-                    if (v.richText) return v.richText.map(r => r.text || '').join('').trim();
-                    if (v.text) return String(v.text).trim();
-                    if (v.result !== undefined) return String(v.result).trim();
-                }
-                return String(v).trim();
-            };
-
-            workbook.eachSheet((worksheet) => {
-                const sheetData = [];
-                worksheet.eachRow((row) => {
-                    if (row.number === 1) return;
-                    const label = getCellText(row.getCell(2));
-                    const value = getCellText(row.getCell(3));
-                    if (value.toUpperCase() === 'DESCRIPCION') return; // skip column header rows
-                    if (label) {
-                        const cleanLabel = label.replace(/:$/, '');
-                        sheetData.push({ label: cleanLabel, value });
-                        totalFields++;
-                    }
-                });
-                if (sheetData.length > 0) {
-                    specs[worksheet.name] = sheetData;
-                }
-            });
-
-            const templateData = {
-                tamboId: id,
-                fileName: file.name,
-                uploadedAt: new Date().toISOString(),
-                totalFields,
-                specs,
-            };
-
-            if (template?.id) {
-                await deleteDoc(doc(db, 'tambo_templates', template.id));
-            }
-
-            const docRef = await addDoc(collection(db, 'tambo_templates'), templateData);
-            setTemplate({ id: docRef.id, ...templateData });
-
+            await uploadPlanilla(id, file, getCachedUser()?.username || '');
+            const snap = await getDocs(query(collection(db, 'tambo_templates'), where('tamboId', '==', id)));
+            if (!snap.empty) setTemplate({ id: snap.docs[0].id, ...snap.docs[0].data() });
         } catch (err) {
             console.error('Error uploading template:', err);
-            alert('Error al procesar el archivo Excel');
+            alert(`Error al procesar el archivo Excel: ${err.message || err.code}`);
         } finally {
             setUploading(false);
         }

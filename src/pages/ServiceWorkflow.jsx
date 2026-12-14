@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Save, CheckCircle2, Check, Box, Zap, Snowflake, Utensils, Droplets, Gauge, ShieldAlert, Activity, Layers, ClipboardCheck, AlertTriangle, X, Minus, Flag } from 'lucide-react';
@@ -12,7 +12,8 @@ import MaterialsChecklist from '../components/MaterialsChecklist';
 import { exportServiceToExcel } from '../utils/exporter';
 import ServiceClosing from '../components/ServiceClosing';
 import { emptyClosing, validateClosing, laborHours } from '../domain/serviceClosing';
-import { watchParts, watchPendings, persistServicePendings } from '../services/tambosData';
+import { watchComponents, watchPendings, persistServicePendings } from '../services/tambosData';
+import { componentsToSpecs } from '../domain/components';
 import { deletePhoto } from '../services/photos';
 import { getCachedUser } from '../services/session';
 
@@ -81,10 +82,12 @@ const ServiceWorkflow = () => {
     }, [serviceId, draftsLoading]);
 
     const tamboId = draft?.tamboId;
+    // Valores de la planilla + lo editado en la app sobre cada componente (gana lo editado).
+    const effectiveSpecs = useMemo(() => componentsToSpecs(tamboParts, tamboSpecs), [tamboParts, tamboSpecs]);
     useEffect(() => {
         if (!tamboId) return undefined;
         getDoc(doc(db, 'tambos', tamboId)).then((s) => setTamboDoc(s.exists() ? s.data() : null)).catch(() => {});
-        const u1 = watchParts(tamboId, setTamboParts);
+        const u1 = watchComponents(tamboId, setTamboParts);
         const u2 = watchPendings(tamboId, (all) => setTamboPendings(all.filter((p) => p.status === 'open')));
         return () => { u1(); u2(); };
     }, [tamboId]);
@@ -246,7 +249,7 @@ const ServiceWorkflow = () => {
             // 4. Dejar el proceso de exportar para el final, de forma asíncrona y separada, 
             // ya que algunos celulares bloquean el sistema al descargar
             setTimeout(() => {
-                exportServiceToExcel(serviceRecord, checklists, resolvedName, tamboSpecs).catch(err => {
+                exportServiceToExcel(serviceRecord, checklists, resolvedName, effectiveSpecs).catch(err => {
                     console.log("Exportar archivo en background cancelado o con error:", err);
                 });
             }, 1000);
@@ -515,7 +518,7 @@ const ServiceWorkflow = () => {
                                         items={activeSection.items}
                                         values={draft[STAGE_KEYS[activeGroup]]?.data?.sections[activeSection.id] || {}}
                                         onChange={(key, val) => handleBulkStatusChange(activeSection.id, { [key]: val })}
-                                        tamboSpecs={tamboSpecs}
+                                        tamboSpecs={effectiveSpecs}
                                         tamboParts={tamboParts}
                                     />
                                 ) : (
@@ -524,7 +527,7 @@ const ServiceWorkflow = () => {
                                         items={activeSection.items}
                                         values={draft[STAGE_KEYS[activeGroup]]?.data?.sections[activeSection.id] || {}}
                                         onChange={(key, val) => handleBulkStatusChange(activeSection.id, { [key]: val })}
-                                        tamboSpecs={tamboSpecs}
+                                        tamboSpecs={effectiveSpecs}
                                         tamboParts={tamboParts}
                                     />
                                 )}

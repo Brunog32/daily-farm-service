@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    Building2, MapPin, FileSpreadsheet, Package, ClipboardList, ExternalLink, Crosshair, Pencil, Save, X, Link2, Factory, Lock,
+    Building2, MapPin, FileSpreadsheet, ClipboardList, ExternalLink, Crosshair, Pencil, Save, X, Link2, Factory, Lock,
 } from 'lucide-react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
-import { db } from '../services/firebase';
 import { getCachedUser } from '../services/session';
 import { watchTambo, updateTambo, watchPendings, resolvePending, reopenPending } from '../services/tambosData';
 import { watchClients, assignTambos } from '../services/clientsData';
@@ -12,15 +10,13 @@ import { useTambos } from '../hooks/useTambos';
 import { useDeviceClass } from '../hooks/useDeviceClass';
 import { mapsUrl, parseCoords, validateDistanceKm, validateGeo } from '../domain/geo';
 import { tamboClientLabel } from '../domain/clients';
-import PartsSection from '../components/PartsSection';
+import InstallationsSection from '../components/InstallationsSection';
 import PendingList from '../components/PendingList';
-import TamboSettings from './TamboSettings';
 
 const TABS = [
     { id: 'datos', label: 'Datos', icon: Building2 },
     { id: 'ubicacion', label: 'Ubicación', icon: MapPin },
     { id: 'instalaciones', label: 'Instalaciones', icon: FileSpreadsheet },
-    { id: 'repuestos', label: 'Repuestos e insumos', icon: Package },
     { id: 'pendientes', label: 'Pendientes', icon: ClipboardList },
 ];
 
@@ -255,47 +251,6 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
 };
 
 // ---------- Instalaciones (planilla xlsx actual) ----------
-const InstalacionesTab = ({ tambo, canEdit, blockReason }) => {
-    const [template, setTemplate] = useState(undefined);
-    const [modal, setModal] = useState(false);
-    const [reload, setReload] = useState(0);
-    useEffect(() => {
-        let alive = true;
-        getDocs(query(collection(db, 'tambo_templates'), where('tamboId', '==', tambo.id)))
-            .then((s) => { if (alive) setTemplate(s.empty ? null : { id: s.docs[0].id, ...s.docs[0].data() }); })
-            .catch(() => { if (alive) setTemplate(null); });
-        return () => { alive = false; };
-    }, [tambo.id, reload]);
-    const sheets = template?.specs ? Object.entries(template.specs) : [];
-    return (
-        <div className="s1-stack">
-            <section className="s1-card">
-                <header>
-                    <FileSpreadsheet size={18} /><h3>Planilla de instalaciones</h3><span className="s1-spacer" />
-                    {canEdit && <button type="button" className="btn-secondary-jm btn-sm" onClick={() => setModal(true)}><Pencil size={14} /> {template ? 'Reemplazar planilla' : 'Subir planilla'}</button>}
-                </header>
-                <EditBlocked reason={blockReason && `Subir o reemplazar la planilla: ${blockReason.charAt(0).toLowerCase()}${blockReason.slice(1)}`} />
-                {template === undefined ? <div className="s1-skeleton-block" /> : template === null ? (
-                    <p className="s1-muted">Este tambo todavía no tiene planilla cargada.</p>
-                ) : (
-                    <p className="s1-muted">{template.fileName} · {template.totalFields} campos · cargada el {fmtDate(template.uploadedAt)}</p>
-                )}
-            </section>
-            {sheets.map(([sheet, rows]) => (
-                <details key={sheet} className="s1-card s1-details">
-                    <summary>{sheet} <span className="s1-chip">{Array.isArray(rows) ? rows.length : Object.keys(rows).length}</span></summary>
-                    <dl className="s1-dl">
-                        {(Array.isArray(rows) ? rows : Object.entries(rows).map(([label, value]) => ({ label, value }))).map((r, i) => (
-                            <div key={i} className="s1-dl-row"><dt>{r.label}</dt><Value>{r.value}</Value></div>
-                        ))}
-                    </dl>
-                </details>
-            ))}
-            {modal && <TamboSettings id={tambo.id} onClose={() => { setModal(false); setReload((n) => n + 1); }} />}
-        </div>
-    );
-};
-
 // ---------- Pendientes ----------
 const PendientesTab = ({ tambo }) => {
     const [all, setAll] = useState(null);
@@ -338,7 +293,8 @@ const TamboDetail = () => {
     const [tambo, setTambo] = useState(undefined);
 
     useEffect(() => watchTambo(id, setTambo, () => setTambo(null)), [id]);
-    const current = useMemo(() => TABS.find((t) => t.id === tab) || TABS[0], [tab]);
+    // 'repuestos' era la pestaña vieja: ahora está dentro de Instalaciones.
+    const current = useMemo(() => TABS.find((t) => t.id === (tab === 'repuestos' ? 'instalaciones' : tab)) || TABS[0], [tab]);
 
     if (tambo === undefined) return <div className="s1-page"><div className="s1-skeleton-block" /><div className="s1-skeleton-block" /></div>;
     if (tambo === null) return (
@@ -358,7 +314,7 @@ const TamboDetail = () => {
                 </div>
             </div>
             {isAdmin && device !== 'desktop' && (
-                <div className="s1-banner info" role="note">Vista de consulta: los datos del establecimiento y la planilla se editan desde el escritorio. Ubicación, repuestos, fotos y pendientes se cargan desde acá.</div>
+                <div className="s1-banner info" role="note">Vista de consulta: los datos del establecimiento y la planilla se editan desde el escritorio. Ubicación, instalaciones (componentes y fotos) y pendientes se cargan desde acá.</div>
             )}
             <div className="s1-tabs" role="tablist" aria-label="Secciones del establecimiento">
                 {TABS.map((t) => (
@@ -374,8 +330,9 @@ const TamboDetail = () => {
             <div role="tabpanel">
                 {current.id === 'datos' && <DatosTab tambo={tambo} canEdit={canEdit} isAdmin={isAdmin} blockReason={blockReason} />}
                 {current.id === 'ubicacion' && <UbicacionTab tambo={tambo} canEdit={!!user} isAdmin={isAdmin} userName={user?.username || ''} />}
-                {current.id === 'instalaciones' && <InstalacionesTab tambo={tambo} canEdit={canEdit} blockReason={blockReason} />}
-                {current.id === 'repuestos' && <PartsSection tamboId={tambo.id} user={user?.username || ''} isAdmin={isAdmin} />}
+                {current.id === 'instalaciones' && (
+                    <InstallationsSection tamboId={tambo.id} user={user?.username || ''} isAdmin={isAdmin} canUploadPlanilla={canEdit} blockReason={blockReason} />
+                )}
                 {current.id === 'pendientes' && <PendientesTab tambo={tambo} />}
             </div>
         </div>
