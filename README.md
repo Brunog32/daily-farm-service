@@ -33,10 +33,12 @@ ya son estrictas. Alta/baja/contraseña de usuarios pasa por Functions (`functio
 Orden para un ambiente:
 
 1. Backup (`npm run db:dump:prod` en prod).
-2. Deploy de Functions y reglas: `firebase deploy --only functions,firestore,storage -P <alias>`.
+2. Deploy de Functions y reglas: `firebase deploy --only functions,firestore,storage -P <alias>`
+   y la limpieza de imágenes viejas de Functions: `npx firebase functions:artifacts:setpolicy -P <alias>`.
 3. Migrar cuentas: `npm run users:migrate -- --project <id>` (simulación) y luego con `--apply`.
    Usa la misma contraseña de cada uno; si tiene menos de 6 caracteres genera una temporal
    (queda en `~/dfs-backups/temp-passwords-<id>.txt`). Es idempotente.
+   Si falla por "quota project" de Identity Toolkit, anteponé `GOOGLE_CLOUD_QUOTA_PROJECT=<id>` al comando.
 4. Deploy de hosting. Smoke test: login, service **sin conexión** y sincronizarlo, checklist y materiales,
    finalizar, exportar Excel, editar tambo y planilla, ABM de usuarios.
 5. Esperar a que todos tengan la versión nueva (`users.appVersion`) y sin borradores pendientes.
