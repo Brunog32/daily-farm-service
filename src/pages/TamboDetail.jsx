@@ -23,10 +23,8 @@ const TABS = [
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('es-AR') : '—');
 /** Por qué no se puede editar acá (rol o pantalla), para que no quede un botón "que falta". */
 const editBlockReason = (isAdmin, device) => {
-    if (!isAdmin) return 'Solo un usuario administrador puede editar esto.';
-    if (device !== 'desktop') {
-        return `Se edita desde una computadora con la ventana a más de 1366 px de ancho (ahora mide ${window.innerWidth} px). Si estás en una compu, maximizá la ventana o achicá el zoom del navegador.`;
-    }
+    if (!isAdmin) return 'Solo lo edita un administrador.';
+    if (device !== 'desktop') return 'Se edita desde una computadora.';
     return null;
 };
 const EditBlocked = ({ reason }) => (reason ? <p className="s1-hint s1-edit-blocked"><Lock size={14} /> {reason}</p> : null);

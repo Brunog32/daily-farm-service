@@ -183,7 +183,7 @@ const PlanillaCard = ({ tamboId, user, canUpload, blockReason, planillas, compon
             </header>
             {canUpload && !online && <p className="s1-hint">Para subir la planilla hace falta conexión.</p>}
             {!canUpload && blockReason && (
-                <p className="s1-hint s1-edit-blocked"><Lock size={14} /> Subir o reemplazar la planilla: {blockReason.charAt(0).toLowerCase()}{blockReason.slice(1)}</p>
+                <p className="s1-hint s1-edit-blocked"><Lock size={14} /> {blockReason}</p>
             )}
             {last ? (
                 <p className="s1-muted">
@@ -206,7 +206,7 @@ const PlanillaCard = ({ tamboId, user, canUpload, blockReason, planillas, compon
                 </details>
             )}
             {msg && <p className={msg.ok ? 's1-hint' : 's1-error'} role="status">{msg.text}</p>}
-            <p className="s1-hint">La planilla trae solo texto. Las fotos se cargan desde la app en cada componente, y reemplazar la planilla no borra componentes ni fotos.</p>
+            {canUpload && <p className="s1-hint">Reemplazarla no borra componentes ni fotos.</p>}
         </section>
     );
 };

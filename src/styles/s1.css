@@ -112,7 +112,8 @@
 .s1-thumb-state { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; color: var(--s1-warn); }
 .s1-thumb-state.warn { color: var(--s1-label); }
 .s1-thumb-del { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 10px; border: none; background: rgba(17,17,17,0.7); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.s1-photo-capture { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.s1-photo-capture { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.s1-photo-capture .s1-error { flex-basis: 100%; }
 .s1-skeleton { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); background-size: 200% 100%; animation: s1shimmer 1.2s infinite; }
 .s1-skeleton.big { width: 60vw; height: 50vh; border-radius: 16px; }
 .s1-skeleton-block { height: 120px; border-radius: 20px; background: linear-gradient(90deg, #f6f7f8, #eceef1, #f6f7f8); background-size: 200% 100%; animation: s1shimmer 1.2s infinite; }
