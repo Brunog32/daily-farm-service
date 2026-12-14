@@ -233,14 +233,9 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
                 <dt>Distancia</dt><Value>{tambo.distanceKm != null ? `${String(tambo.distanceKm).replace('.', ',')} km` : null}</Value>
                 {tambo.geoUpdatedBy && <><dt>Cargada por</dt><Value>{`${tambo.geoUpdatedBy} · ${fmtDate(tambo.geoUpdatedAt)}`}</Value></>}
             </dl>
-            {!tambo.geo && (canEdit ? (
-                <div className="s1-inline-tools">
-                    <p className="s1-muted">Sin coordenadas todavía.</p>
-                    <button type="button" className="btn-primary-jm btn-sm" onClick={start}><Crosshair size={14} /> Cargar coordenadas</button>
-                </div>
-            ) : (
-                <p className="s1-muted">Sin coordenadas todavía.</p>
-            ))}
+            {!tambo.geo && (
+                <p className="s1-muted">Sin coordenadas todavía.{canEdit ? ' Tocá "Editar ubicación" para pegar el link de Google Maps o usar tu ubicación.' : ''}</p>
+            )}
             {url && (
                 <a className="btn-primary-jm btn-sm s1-maps-btn" href={url} target="_blank" rel="noreferrer">
                     <ExternalLink size={14} /> {tambo.geo ? 'Abrir en Google Maps' : 'Buscar la localidad en Google Maps'}
