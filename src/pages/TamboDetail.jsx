@@ -132,7 +132,7 @@ const DatosTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
 };
 
 // ---------- Ubicación ----------
-const UbicacionTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
+const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
     const [editing, setEditing] = useState(false);
     const [form, setForm] = useState({});
     const [errors, setErrors] = useState({});
@@ -172,16 +172,14 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
         const dist = validateDistanceKm(form.distanceKm);
         const errs = { ...geo.errors, ...(dist.ok ? {} : { distanceKm: dist.error }) };
         if (Object.keys(errs).length) return setErrors(errs);
-        try {
-            await updateTambo(tambo.id, {
-                locality: form.locality.trim(), province: form.province.trim(), geo: geo.value,
-                ...(isAdmin ? { distanceKm: dist.value } : {}),
-                ...(form.locality.trim() ? { location: form.locality.trim() } : {}),
-            });
-            setEditing(false);
-        } catch (err) {
-            setErrors({ save: `No se pudo guardar (${err.code || err.message})` });
-        }
+        // Sin await: en el campo puede no haber señal; Firestore lo guarda local y lo sube al volver.
+        updateTambo(tambo.id, {
+            locality: form.locality.trim(), province: form.province.trim(), geo: geo.value,
+            geoUpdatedBy: userName, geoUpdatedAt: new Date().toISOString(),
+            ...(isAdmin ? { distanceKm: dist.value } : {}),
+            ...(form.locality.trim() ? { location: form.locality.trim() } : {}),
+        }).catch((err) => alert(`No se pudo guardar la ubicación (${err.code || err.message})`));
+        setEditing(false);
     };
 
     if (editing) {
@@ -232,20 +230,20 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
                 <MapPin size={18} /><h3>Ubicación</h3><span className="s1-spacer" />
                 {canEdit && <button type="button" className="btn-secondary-jm btn-sm" onClick={start}><Pencil size={14} /> Editar ubicación</button>}
             </header>
-            <EditBlocked reason={blockReason} />
             <dl className="s1-dl">
                 <dt>Localidad</dt><Value>{tambo.locality || tambo.location}</Value>
                 <dt>Provincia</dt><Value>{tambo.province}</Value>
                 <dt>Coordenadas</dt><Value>{tambo.geo ? `${tambo.geo.lat}, ${tambo.geo.lng}` : null}</Value>
                 <dt>Distancia</dt><Value>{tambo.distanceKm != null ? `${String(tambo.distanceKm).replace('.', ',')} km` : null}</Value>
+                {tambo.geoUpdatedBy && <><dt>Cargada por</dt><Value>{`${tambo.geoUpdatedBy} · ${fmtDate(tambo.geoUpdatedAt)}`}</Value></>}
             </dl>
             {!tambo.geo && (canEdit ? (
                 <div className="s1-inline-tools">
                     <p className="s1-muted">Sin coordenadas todavía.</p>
-                    <button type="button" className="btn-primary-jm btn-sm" onClick={start}><Link2 size={14} /> Cargar coordenadas (pegar link de Maps)</button>
+                    <button type="button" className="btn-primary-jm btn-sm" onClick={start}><Crosshair size={14} /> Cargar coordenadas</button>
                 </div>
             ) : (
-                <p className="s1-muted">Sin coordenadas todavía. Las carga un administrador desde la computadora: con "Editar ubicación" pega el link de Google Maps o usa "Usar mi ubicación".</p>
+                <p className="s1-muted">Sin coordenadas todavía.</p>
             ))}
             {url && (
                 <a className="btn-primary-jm btn-sm s1-maps-btn" href={url} target="_blank" rel="noreferrer">
@@ -360,7 +358,7 @@ const TamboDetail = () => {
                 </div>
             </div>
             {isAdmin && device !== 'desktop' && (
-                <div className="s1-banner info" role="note">Vista de consulta: los datos del establecimiento se editan desde el escritorio. Repuestos, fotos y pendientes se cargan desde acá.</div>
+                <div className="s1-banner info" role="note">Vista de consulta: los datos del establecimiento y la planilla se editan desde el escritorio. Ubicación, repuestos, fotos y pendientes se cargan desde acá.</div>
             )}
             <div className="s1-tabs" role="tablist" aria-label="Secciones del establecimiento">
                 {TABS.map((t) => (
@@ -375,7 +373,7 @@ const TamboDetail = () => {
             </div>
             <div role="tabpanel">
                 {current.id === 'datos' && <DatosTab tambo={tambo} canEdit={canEdit} isAdmin={isAdmin} blockReason={blockReason} />}
-                {current.id === 'ubicacion' && <UbicacionTab tambo={tambo} canEdit={canEdit} isAdmin={isAdmin} blockReason={blockReason} />}
+                {current.id === 'ubicacion' && <UbicacionTab tambo={tambo} canEdit={!!user} isAdmin={isAdmin} userName={user?.username || ''} />}
                 {current.id === 'instalaciones' && <InstalacionesTab tambo={tambo} canEdit={canEdit} blockReason={blockReason} />}
                 {current.id === 'repuestos' && <PartsSection tamboId={tambo.id} user={user?.username || ''} isAdmin={isAdmin} />}
                 {current.id === 'pendientes' && <PendientesTab tambo={tambo} />}
