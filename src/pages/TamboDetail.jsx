@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    Building2, MapPin, FileSpreadsheet, Package, ClipboardList, ExternalLink, Crosshair, Pencil, Save, X, Link2, Factory,
+    Building2, MapPin, FileSpreadsheet, Package, ClipboardList, ExternalLink, Crosshair, Pencil, Save, X, Link2, Factory, Lock,
 } from 'lucide-react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -25,10 +25,20 @@ const TABS = [
 ];
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('es-AR') : '—');
+/** Por qué no se puede editar acá (rol o pantalla), para que no quede un botón "que falta". */
+const editBlockReason = (isAdmin, device) => {
+    if (!isAdmin) return 'Solo un usuario administrador puede editar esto.';
+    if (device !== 'desktop') {
+        return `Se edita desde una computadora con la ventana a más de 1366 px de ancho (ahora mide ${window.innerWidth} px). Si estás en una compu, maximizá la ventana o achicá el zoom del navegador.`;
+    }
+    return null;
+};
+const EditBlocked = ({ reason }) => (reason ? <p className="s1-hint s1-edit-blocked"><Lock size={14} /> {reason}</p> : null);
+
 const Value = ({ children }) => <dd>{children === undefined || children === null || children === '' ? '—' : children}</dd>;
 
 // ---------- Datos ----------
-const DatosTab = ({ tambo, canEdit, isAdmin }) => {
+const DatosTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
     const [editing, setEditing] = useState(false);
     const [form, setForm] = useState({});
     const [clients, setClients] = useState([]);
@@ -97,6 +107,7 @@ const DatosTab = ({ tambo, canEdit, isAdmin }) => {
                     <Building2 size={18} /><h3>Datos generales</h3><span className="s1-spacer" />
                     {canEdit && <button type="button" className="btn-secondary-jm btn-sm" onClick={start}><Pencil size={14} /> Editar</button>}
                 </header>
+                <EditBlocked reason={blockReason} />
                 <dl className="s1-dl">
                     <dt>Cliente</dt>
                     <dd>{isAdmin && tambo.clientId ? <Link to={`/clientes/${tambo.clientId}`}>{tamboClientLabel(tambo)}</Link> : tamboClientLabel(tambo)}</dd>
@@ -121,7 +132,7 @@ const DatosTab = ({ tambo, canEdit, isAdmin }) => {
 };
 
 // ---------- Ubicación ----------
-const UbicacionTab = ({ tambo, canEdit, isAdmin }) => {
+const UbicacionTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
     const [editing, setEditing] = useState(false);
     const [form, setForm] = useState({});
     const [errors, setErrors] = useState({});
@@ -219,17 +230,23 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin }) => {
         <section className="s1-card">
             <header>
                 <MapPin size={18} /><h3>Ubicación</h3><span className="s1-spacer" />
-                {canEdit && <button type="button" className="btn-secondary-jm btn-sm" onClick={start}><Pencil size={14} /> Editar</button>}
+                {canEdit && <button type="button" className="btn-secondary-jm btn-sm" onClick={start}><Pencil size={14} /> Editar ubicación</button>}
             </header>
+            <EditBlocked reason={blockReason} />
             <dl className="s1-dl">
                 <dt>Localidad</dt><Value>{tambo.locality || tambo.location}</Value>
                 <dt>Provincia</dt><Value>{tambo.province}</Value>
                 <dt>Coordenadas</dt><Value>{tambo.geo ? `${tambo.geo.lat}, ${tambo.geo.lng}` : null}</Value>
                 <dt>Distancia</dt><Value>{tambo.distanceKm != null ? `${String(tambo.distanceKm).replace('.', ',')} km` : null}</Value>
             </dl>
-            {!tambo.geo && (
-                <p className="s1-muted">Sin coordenadas. Se cargan desde el escritorio con "Usar mi ubicación" estando en el tambo, o pegando el link de Google Maps.</p>
-            )}
+            {!tambo.geo && (canEdit ? (
+                <div className="s1-inline-tools">
+                    <p className="s1-muted">Sin coordenadas todavía.</p>
+                    <button type="button" className="btn-primary-jm btn-sm" onClick={start}><Link2 size={14} /> Cargar coordenadas (pegar link de Maps)</button>
+                </div>
+            ) : (
+                <p className="s1-muted">Sin coordenadas todavía. Las carga un administrador desde la computadora: con "Editar ubicación" pega el link de Google Maps o usa "Usar mi ubicación".</p>
+            ))}
             {url && (
                 <a className="btn-primary-jm btn-sm s1-maps-btn" href={url} target="_blank" rel="noreferrer">
                     <ExternalLink size={14} /> {tambo.geo ? 'Abrir en Google Maps' : 'Buscar la localidad en Google Maps'}
@@ -240,7 +257,7 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin }) => {
 };
 
 // ---------- Instalaciones (planilla xlsx actual) ----------
-const InstalacionesTab = ({ tambo, canEdit }) => {
+const InstalacionesTab = ({ tambo, canEdit, blockReason }) => {
     const [template, setTemplate] = useState(undefined);
     const [modal, setModal] = useState(false);
     const [reload, setReload] = useState(0);
@@ -259,6 +276,7 @@ const InstalacionesTab = ({ tambo, canEdit }) => {
                     <FileSpreadsheet size={18} /><h3>Planilla de instalaciones</h3><span className="s1-spacer" />
                     {canEdit && <button type="button" className="btn-secondary-jm btn-sm" onClick={() => setModal(true)}><Pencil size={14} /> {template ? 'Reemplazar planilla' : 'Subir planilla'}</button>}
                 </header>
+                <EditBlocked reason={blockReason && `Subir o reemplazar la planilla: ${blockReason.charAt(0).toLowerCase()}${blockReason.slice(1)}`} />
                 {template === undefined ? <div className="s1-skeleton-block" /> : template === null ? (
                     <p className="s1-muted">Este tambo todavía no tiene planilla cargada.</p>
                 ) : (
@@ -318,6 +336,7 @@ const TamboDetail = () => {
     const isAdmin = user?.role === 'admin';
     const device = useDeviceClass();
     const canEdit = isAdmin && device === 'desktop'; // plan 5.1: editar el establecimiento es de escritorio
+    const blockReason = editBlockReason(isAdmin, device);
     const [tambo, setTambo] = useState(undefined);
 
     useEffect(() => watchTambo(id, setTambo, () => setTambo(null)), [id]);
@@ -355,9 +374,9 @@ const TamboDetail = () => {
                 ))}
             </div>
             <div role="tabpanel">
-                {current.id === 'datos' && <DatosTab tambo={tambo} canEdit={canEdit} isAdmin={isAdmin} />}
-                {current.id === 'ubicacion' && <UbicacionTab tambo={tambo} canEdit={canEdit} isAdmin={isAdmin} />}
-                {current.id === 'instalaciones' && <InstalacionesTab tambo={tambo} canEdit={canEdit} />}
+                {current.id === 'datos' && <DatosTab tambo={tambo} canEdit={canEdit} isAdmin={isAdmin} blockReason={blockReason} />}
+                {current.id === 'ubicacion' && <UbicacionTab tambo={tambo} canEdit={canEdit} isAdmin={isAdmin} blockReason={blockReason} />}
+                {current.id === 'instalaciones' && <InstalacionesTab tambo={tambo} canEdit={canEdit} blockReason={blockReason} />}
                 {current.id === 'repuestos' && <PartsSection tamboId={tambo.id} user={user?.username || ''} isAdmin={isAdmin} />}
                 {current.id === 'pendientes' && <PendientesTab tambo={tambo} />}
             </div>

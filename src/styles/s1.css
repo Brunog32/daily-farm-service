@@ -202,3 +202,7 @@ a.s1-tambo-card:hover { border-color: #5558fa55; }
 /* El botón de agregar no ocupa todo el ancho (en mobile los .btn-*-jm se estiran). */
 .s1-add-row .btn-secondary-jm, .s1-inline-tools .btn-secondary-jm, .s1-inline-tools .btn-primary-jm, .s1-actions .btn-secondary-jm, .s1-actions .btn-primary-jm { width: auto; flex: 0 0 auto; }
 .s1-add-row input { min-width: 0; }
+
+/* Aviso de por qué no se puede editar (rol o ancho de pantalla) */
+.s1-edit-blocked { display: flex; align-items: flex-start; gap: 6px; background: var(--s1-info-bg); border-radius: 8px; padding: 8px 10px; margin: 4px 0 12px; line-height: 1.4; }
+.s1-edit-blocked svg { flex: none; margin-top: 2px; }
