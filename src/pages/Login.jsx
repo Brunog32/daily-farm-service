@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Lock, ArrowRight, Loader2 } from 'lucide-react';
 import { Cow } from '../components/Icons';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../services/firebase';
+import { login, getCachedUser, LoginError } from '../services/session';
 
 const Login = () => {
     const [credentials, setCredentials] = useState({ username: '', password: '' });
@@ -12,8 +11,7 @@ const Login = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        const user = localStorage.getItem('df_user');
-        if (user) {
+        if (getCachedUser()) {
             navigate('/tambos');
         }
     }, [navigate]);
@@ -24,46 +22,11 @@ const Login = () => {
         setError('');
 
         try {
-            // 1. Intentar por username
-            const usernameLower = credentials.username.toLowerCase().trim();
-            let q = query(
-                collection(db, 'users'),
-                where('username', '==', usernameLower),
-                where('password', '==', credentials.password)
-            );
-            let querySnapshot = await getDocs(q);
-
-            // 2. Si no hay nada, intentar por name (para usuarios viejos como Bruno)
-            if (querySnapshot.empty) {
-                // Buscamos exacto o capitalizado
-                const nameNormal = credentials.username.trim();
-                const nameCapitalized = nameNormal.charAt(0).toUpperCase() + nameNormal.slice(1).toLowerCase();
-
-                q = query(
-                    collection(db, 'users'),
-                    where('name', 'in', [nameNormal, nameCapitalized]),
-                    where('password', '==', credentials.password)
-                );
-                querySnapshot = await getDocs(q);
-            }
-
-            if (!querySnapshot.empty) {
-                const user = querySnapshot.docs[0].data();
-                localStorage.setItem('df_user', JSON.stringify({
-                    id: querySnapshot.docs[0].id,
-                    name: user.name,
-                    lastName: user.lastName || '',
-                    username: user.username || user.name, // fallback
-                    role: user.role || 'operator',
-                    img: user.img || ''
-                }));
-                navigate('/tambos');
-            } else {
-                setError('Credenciales incorrectas. Verifica tu usuario y contraseña.');
-            }
+            await login(credentials.username, credentials.password);
+            navigate('/tambos');
         } catch (err) {
-            console.error('Login error:', err);
-            setError('Error de conexión. Intente de nuevo.');
+            if (!(err instanceof LoginError)) console.error('Login error:', err);
+            setError(err instanceof LoginError ? err.message : 'Error de conexión. Intente de nuevo.');
         } finally {
             setLoading(false);
         }

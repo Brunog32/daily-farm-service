@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "dairy-farm-service-dev",
+    "dev": "dairy-farm-service-dev",
+    "prod": "dairy-farm-service"
+  }
+}

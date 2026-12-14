@@ -1,0 +1,116 @@
+rules_version = '2';
+
+// Reglas de Firestore por rol (fase S0). Tests: npm run test:rules (emulador).
+//
+// Corte de autenticación en dos pasos (plan, sección 0.6):
+//   Paso A (ahora): legacyMode() = true. Las colecciones que ya usa la app siguen abiertas
+//     para que los dispositivos con la versión vieja (sin Firebase Auth) no queden afuera.
+//     Las colecciones NUEVAS (clientes, ledger, config) ya son estrictas desde el día 1.
+//   Paso B: cuando todos los dispositivos estén actualizados (users.appVersion) y sin
+//     borradores pendientes, se cambia legacyMode() a false y se borra users.password.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function legacyMode() { return true; }
+
+    // Colecciones que solo usa la app nueva: nunca abiertas, ni en paso A.
+    function isNewCollection(coll) {
+      return coll in ['clients', 'accounts', 'movements', 'config', 'suppliers', 'invoices',
+                      'checks', 'dueItems', 'priceLists', 'earthworks', 'issuers'];
+    }
+
+    function signedIn() { return request.auth != null; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function me() { return get(userPath(request.auth.uid)).data; }
+    // Usuarios sin el campo `active` (documentos viejos) cuentan como activos.
+    function isActive() {
+      return signedIn() && exists(userPath(request.auth.uid)) && me().get('active', true) != false;
+    }
+    function isAdmin() {
+      return isActive() && (request.auth.token.get('role', '') == 'admin' || me().get('role', '') == 'admin');
+    }
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // ---------- Paso A: compatibilidad con la app vieja ----------
+    // Cualquier colección existente (no nueva) sigue como hoy mientras dure el paso A.
+    match /{coll}/{document=**} {
+      allow read, write: if legacyMode() && !isNewCollection(coll);
+    }
+
+    // ---------- Usuarios ----------
+    match /users/{uid} {
+      // Lectura: todos los activos (Services arma el mapa de operadores). Tras el paso B ya no hay passwords.
+      allow read: if isActive() || (signedIn() && request.auth.uid == uid);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid && changedOnly(['appVersion', 'lastSeenAt', 'img']));
+    }
+
+    // ---------- Operativo (técnicos y admins) ----------
+    match /tambos/{id} { allow read, write: if isActive(); }
+    match /tambo_templates/{id} { allow read, write: if isActive(); }
+    match /checklists/{id} { allow read, write: if isActive(); }
+    match /masterChecklists/{id} { allow read: if isActive(); allow write: if isAdmin(); }
+    match /services/{id} { allow read, write: if isActive(); }
+    match /urgencias/{id} { allow read, write: if isActive(); }
+    match /servicesTemp/{id} { allow read, write: if isActive(); }
+    match /urgenciasTemp/{id} { allow read, write: if isActive(); }
+
+    // ---------- Configuración (interruptores de módulos) ----------
+    match /config/{id} {
+      allow read: if isActive();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Clientes (datos fiscales: solo admin) ----------
+    match /clients/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.legalName is string && request.resource.data.legalName.size() > 0
+        && request.resource.data.cuit is string && request.resource.data.cuit.matches('^[0-9]{11}$')
+        && request.resource.data.taxCondition in ['RI', 'MT', 'CF', 'EX'];
+    }
+
+    // ---------- Ledger ----------
+    // Cuentas: el saldo es un caché; solo cambia junto con un movimiento nuevo y por exactamente su importe.
+    match /accounts/{accountId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.type in ['client', 'supplier']
+        && request.resource.data.partyId is string
+        && request.resource.data.balance == 0;
+      allow update: if isAdmin()
+        && changedOnly(['balance', 'lastMovementId', 'updatedAt'])
+        && request.resource.data.lastMovementId is string
+        && !exists(/databases/$(database)/documents/movements/$(request.resource.data.lastMovementId))
+        && existsAfter(/databases/$(database)/documents/movements/$(request.resource.data.lastMovementId))
+        && request.resource.data.balance == resource.data.balance
+             + getAfter(/databases/$(database)/documents/movements/$(request.resource.data.lastMovementId)).data.amount;
+      allow delete: if false;
+    }
+
+    // Movimientos: append-only. Nunca se editan ni se borran (se anulan con un contramovimiento).
+    match /movements/{movementId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.amount is int && request.resource.data.amount != 0
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.partyType in ['client', 'supplier']
+        && exists(/databases/$(database)/documents/accounts/$(request.resource.data.accountId))
+        && getAfter(/databases/$(database)/documents/accounts/$(request.resource.data.accountId)).data.lastMovementId == movementId;
+      allow update, delete: if false;
+    }
+
+    // ---------- Módulos financieros futuros: solo admin (se afinan en cada módulo) ----------
+    match /suppliers/{id} { allow read, write: if isAdmin(); }
+    match /checks/{id} { allow read, write: if isAdmin(); }
+    match /dueItems/{id} { allow read, write: if isAdmin(); }
+    match /priceLists/{id} { allow read, write: if isAdmin(); }
+    match /earthworks/{id} { allow read, write: if isAdmin(); }
+    match /issuers/{id} { allow read, write: if isAdmin(); }
+    // Facturas con CAE: las escribe solo el backend (Admin SDK); el cliente solo lee.
+    match /invoices/{id} { allow read: if isAdmin(); allow write: if false; }
+  }
+}
