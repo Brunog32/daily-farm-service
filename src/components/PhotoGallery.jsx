@@ -36,7 +36,7 @@ const Thumb = ({ photo, pending, onOpen, onDelete }) => {
                 {src ? <img src={src} alt={photo.caption || 'Foto'} loading="lazy" /> : failed ? <ImageOff size={20} /> : <span className="s1-skeleton" />}
             </button>
             {pending && (
-                <span className="s1-thumb-state" title="Guardada en este dispositivo, se sube sola al volver la señal">
+                <span className="s1-thumb-state" title="Guardada en este dispositivo, se sube sola">
                     <CloudOff size={12} /> Pendiente de subir
                 </span>
             )}
