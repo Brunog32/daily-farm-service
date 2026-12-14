@@ -3,21 +3,26 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 
 export const PROJECT_ID = 'demo-dfs-rules';
 
-/** Reglas tal cual están en el repo, o en modo estricto (paso B) reemplazando legacyMode(). */
+/** Reglas del repo en modo estricto (paso B) o de compatibilidad (paso A), reemplazando legacyMode(). */
 export const firestoreRules = ({ strict }) => {
     const src = fs.readFileSync('firestore.rules', 'utf8');
-    if (!strict) return src;
-    const out = src.replace('function legacyMode() { return true; }', 'function legacyMode() { return false; }');
-    if (out === src) throw new Error('No encontré legacyMode() en firestore.rules');
-    return out;
+    const re = /function legacyMode\(\) \{ return (true|false); \}/;
+    if (!re.test(src)) throw new Error('No encontré legacyMode() en firestore.rules');
+    return src.replace(re, `function legacyMode() { return ${strict ? 'false' : 'true'}; }`);
+};
+
+// emulators:exec define estas variables; por defecto, los puertos de firebase.json.
+const hostPort = (envVar, port) => {
+    const [host, p] = (process.env[envVar] || `127.0.0.1:${port}`).split(':');
+    return { host, port: Number(p) };
 };
 
 export const makeEnv = async ({ strict = false, storage = false } = {}) => {
     const cfg = {
         projectId: PROJECT_ID,
-        firestore: { rules: firestoreRules({ strict }), host: '127.0.0.1', port: 8080 },
+        firestore: { rules: firestoreRules({ strict }), ...hostPort('FIRESTORE_EMULATOR_HOST', 8080) },
     };
-    if (storage) cfg.storage = { rules: fs.readFileSync('storage.rules', 'utf8'), host: '127.0.0.1', port: 9199 };
+    if (storage) cfg.storage = { rules: fs.readFileSync('storage.rules', 'utf8'), ...hostPort('FIREBASE_STORAGE_EMULATOR_HOST', 9199) };
     return initializeTestEnvironment(cfg);
 };
 

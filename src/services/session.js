@@ -6,14 +6,17 @@
 //   eso lo hacen las reglas de Firestore/Storage con el token de Auth.
 // - Paso A: si el usuario todavía no tiene cuenta en Auth, se permite el login viejo (LEGACY_LOGIN)
 //   y las sesiones viejas no se cortan (un técnico offline no puede volver a loguearse sin señal).
-//   Paso B: LEGACY_LOGIN = false y REQUIRE_AUTH_SESSION = true.
+// - Paso B (VITE_AUTH_STEP=B en el .env del ambiente): sin login viejo y la sesión de Auth es obligatoria.
+//   Va junto con las reglas estrictas (firestore.rules, legacyMode() = false). Se decide por ambiente
+//   para no pasar producción al paso B sin el OK explícito (plan 0.6).
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { usernameToEmail } from '../domain/usernames';
 
-export const LEGACY_LOGIN = true;
-export const REQUIRE_AUTH_SESSION = false;
+export const AUTH_STEP = (import.meta.env?.VITE_AUTH_STEP || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+export const LEGACY_LOGIN = AUTH_STEP === 'A';
+export const REQUIRE_AUTH_SESSION = AUTH_STEP === 'B';
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
 const CACHE_KEY = 'df_user';
@@ -109,7 +112,8 @@ export const watchSession = (onSignedOut) => {
         unsubUser = null;
         if (!fbUser) {
             const cached = getCachedUser();
-            if (cached && !cached.legacy && REQUIRE_AUTH_SESSION && navigator.onLine) {
+            // Paso B: sin sesión de Auth no hay acceso (también las sesiones del login viejo).
+            if (cached && REQUIRE_AUTH_SESSION && navigator.onLine) {
                 clearCachedUser();
                 onSignedOut();
             }

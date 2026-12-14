@@ -1,6 +1,8 @@
 import { Package } from 'lucide-react';
+import ItemInfo from './ItemInfo';
+import { isPerTamboItem } from '../domain/itemInfo';
 
-const MaterialsChecklist = ({ items, values, onChange, tamboSpecs }) => {
+const MaterialsChecklist = ({ items, values, onChange, tamboSpecs, tamboParts = [] }) => {
   return (
     <div className="materials-container">
       <div className="materials-list flex flex-col gap-4">
@@ -36,7 +38,10 @@ const MaterialsChecklist = ({ items, values, onChange, tamboSpecs }) => {
                   <Package size={20} className={isDynamic ? 'text-amber-400' : 'text-slate-300'} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <h4 className="material-name-heading">{itemName}</h4>
+                  <h4 className="material-name-heading">
+                    {itemName}
+                    {isPerTamboItem(item) && <ItemInfo item={item} specValue={specValue} tamboParts={tamboParts} />}
+                  </h4>
                   {isDynamic && (
                     showTextInput ? (
                       <input

@@ -1,4 +1,6 @@
 import { Check, X, Minus } from 'lucide-react';
+import ItemInfo from './ItemInfo';
+import { isPerTamboItem } from '../domain/itemInfo';
 
 const SpecBadge = ({ value }) => (
   <span style={{
@@ -23,7 +25,7 @@ const isSubsectionItem = (item) =>
   (typeof item === 'string' && item.trim().endsWith(':')) ||
   (typeof item === 'object' && item !== null && item.subsection === true);
 
-const Checklist = ({ title, items, values, onChange, tamboSpecs }) => {
+const Checklist = ({ title, items, values, onChange, tamboSpecs, tamboParts = [] }) => {
   let itemCounter = 0;
 
   return (
@@ -68,6 +70,7 @@ const Checklist = ({ title, items, values, onChange, tamboSpecs }) => {
                 <div className="checklist-subsection-header animate-fade-in shadow-soft" style={{ justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
                     <div className="subsection-accent" />
+                    {isPerTamboItem(item) && <ItemInfo item={item} specValue={specValue} tamboParts={tamboParts} />}
                     {isDynamic ? (
                       hasSpecValue ? (
                         <>
@@ -188,6 +191,7 @@ const Checklist = ({ title, items, values, onChange, tamboSpecs }) => {
                 <div className="row-number-pill">{itemCounter}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span className="row-text-main">{itemName}</span>
+                  {isPerTamboItem(item) && <ItemInfo item={item} specValue={specValue} tamboParts={tamboParts} />}
                   {isDynamic && (
                     <div style={{ marginTop: '4px' }}>
                       {hasSpecValue ? (

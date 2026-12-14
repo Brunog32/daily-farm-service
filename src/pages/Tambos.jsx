@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTambos } from '../hooks/useTambos';
 import TamboSettings from './TamboSettings';
+import { getCachedUser } from '../services/session';
+import { useDeviceClass } from '../hooks/useDeviceClass';
+import { tamboClientLabel } from '../domain/clients';
 
 const Tambos = () => {
     const navigate = useNavigate();
@@ -10,10 +13,15 @@ const Tambos = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedTamboId, setSelectedTamboId] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
+    // Plan 5.1: el alta de establecimientos es de admin y de escritorio; el detalle (/tambos/:id) lo ven todos.
+    const device = useDeviceClass();
+    const canCreate = getCachedUser()?.role === 'admin' && device === 'desktop';
 
+    const term = searchTerm.toLowerCase();
     const filteredTambos = tambos.filter(tambo =>
-        tambo.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        tambo.location?.toLowerCase().includes(searchTerm.toLowerCase())
+        tambo.name?.toLowerCase().includes(term) ||
+        (tambo.locality || tambo.location)?.toLowerCase().includes(term) ||
+        tambo.clientName?.toLowerCase().includes(term)
     );
 
     const openCreateModal = () => {
@@ -21,10 +29,7 @@ const Tambos = () => {
         setIsModalOpen(true);
     };
 
-    const openEditModal = (id) => {
-        setSelectedTamboId(id);
-        setIsModalOpen(true);
-    };
+    const openDetail = (id) => navigate(`/tambos/${id}`);
 
     if (loading) return (
         <div className="flex flex-col items-center justify-center py-60 gap-4">
@@ -50,15 +55,17 @@ const Tambos = () => {
                     <Search size={22} className="text-slate-300" strokeWidth={2.5} />
                     <input
                         type="text"
-                        placeholder="Buscar por nombre o ubicación..."
+                        placeholder="Buscar por nombre, localidad o cliente..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
                 {/* BOTÓN AGREGAR PARA MOBILE (ARRIBA) */}
-                <button className="mobile-only btn-add-mobile-top" onClick={openCreateModal}>
-                    <Plus size={24} strokeWidth={3} />
-                </button>
+                {canCreate && (
+                    <button className="mobile-only btn-add-mobile-top" onClick={openCreateModal}>
+                        <Plus size={24} strokeWidth={3} />
+                    </button>
+                )}
             </div>
 
             <div className="responsive-table-outer shadow-large desktop-only">
@@ -66,43 +73,45 @@ const Tambos = () => {
                     <thead>
                         <tr>
                             <th className="check-col-th"><input type="checkbox" className="custom-chk" /></th>
-                            <th style={{ width: '40%' }}>Establecimiento</th>
-                            <th style={{ width: '25%' }}>Localidad</th>
-                            <th style={{ width: '15%' }}>Categoría</th>
+                            <th style={{ width: '32%' }}>Establecimiento</th>
+                            <th style={{ width: '25%' }}>Cliente</th>
+                            <th style={{ width: '23%' }}>Localidad</th>
                             <th style={{ width: '20%', position: 'relative' }}>
                                 <div className="flex items-center justify-end pr-[48px]">
                                     <span>Acciones</span>
                                 </div>
-                                <button
-                                    className="btn-add-table-corner"
-                                    onClick={openCreateModal}
-                                    title="Nuevo Establecimiento"
-                                >
-                                    <Plus size={14} strokeWidth={4} />
-                                </button>
+                                {canCreate && (
+                                    <button
+                                        className="btn-add-table-corner"
+                                        onClick={openCreateModal}
+                                        title="Nuevo Establecimiento"
+                                    >
+                                        <Plus size={14} strokeWidth={4} />
+                                    </button>
+                                )}
                             </th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredTambos.map((tambo) => (
-                            <tr key={tambo.id} className="tambo-row-item">
+                            <tr key={tambo.id} className="tambo-row-item" onClick={() => openDetail(tambo.id)} style={{ cursor: 'pointer' }}>
                                 <td className="check-col-td"><input type="checkbox" className="custom-chk" /></td>
                                 <td className="name-col-td">
                                     <div className="tambo-name-main">{tambo.name}</div>
                                     <div className="tambo-id-sub">REG #ID: {tambo.id.slice(0, 8).toUpperCase()}</div>
                                 </td>
+                                <td>
+                                    <span className={tambo.clientId ? 'tambo-client-name' : 'tambo-client-none'}>{tamboClientLabel(tambo)}</span>
+                                </td>
                                 <td className="location-col-td">
                                     <div className="flex items-center gap-3 text-slate-500 font-bold text-xs uppercase tracking-tight">
                                         <MapPin size={14} className="text-slate-200" />
-                                        {tambo.location || 'Sudamérica'}
+                                        {tambo.locality || tambo.location || 'Sin localidad'}
                                     </div>
-                                </td>
-                                <td className="category-col-td">
-                                    <span className="badge-tambo-modern">ACTIVO</span>
                                 </td>
                                 <td className="actions-col-td">
                                     <div className="actions-group-cell-right">
-                                        <button onClick={() => openEditModal(tambo.id)} className="icon-btn-pill edit-btn-jm" title="Editar Configuración">
+                                        <button onClick={(e) => { e.stopPropagation(); openDetail(tambo.id); }} className="icon-btn-pill edit-btn-jm" title="Ver establecimiento">
                                             <Edit size={18} strokeWidth={2} />
                                         </button>
                                     </div>
@@ -116,7 +125,7 @@ const Tambos = () => {
             {/* VISTA MOBILE (CARDS) */}
             <div className="mobile-only tambos-mobile-list">
                 {filteredTambos.map((tambo) => (
-                    <div key={tambo.id} className="tambo-mobile-card shadow-sm" onClick={() => openEditModal(tambo.id)}>
+                    <div key={tambo.id} className="tambo-mobile-card shadow-sm" onClick={() => openDetail(tambo.id)}>
                         <div className="card-top">
                             <div className="card-icon">
                                 <Factory size={20} />
@@ -125,8 +134,9 @@ const Tambos = () => {
                                 <h3 className="card-name">{tambo.name}</h3>
                                 <div className="card-location">
                                     <MapPin size={12} />
-                                    <span>{tambo.location || 'Sin ubicación'}</span>
+                                    <span>{tambo.locality || tambo.location || 'Sin ubicación'}</span>
                                 </div>
+                                <div className="card-client">{tamboClientLabel(tambo)}</div>
                             </div>
                             <div className="card-badge">
                                 <span className="badge-tambo-modern">ACTIVO</span>
@@ -134,7 +144,7 @@ const Tambos = () => {
                         </div>
                         <div className="card-footer">
                             <span className="card-id">#ID: {tambo.id.slice(0, 8).toUpperCase()}</span>
-                            <div className="card-action-text">Toca para editar <Edit size={12} /></div>
+                            <div className="card-action-text">Ver detalle <Edit size={12} /></div>
                         </div>
                     </div>
                 ))}
@@ -178,6 +188,9 @@ const Tambos = () => {
         .tambo-name-main { font-weight: 800; color: #111; font-size: 1rem; letter-spacing: -0.01em; }
         .tambo-id-sub { font-size: 9px; font-weight: 800; color: #ccc; letter-spacing: 1px; margin-top: 2px; text-transform: uppercase; }
         
+        .tambo-client-name { font-weight: 700; color: #334155; font-size: 0.85rem; }
+        .tambo-client-none { font-weight: 700; color: #64748b; font-size: 0.8rem; font-style: italic; }
+        .card-client { font-size: 12px; font-weight: 700; color: #64748b; margin-top: 2px; }
         .badge-tambo-modern { display: inline-block; background: #f0fdf4; color: #10b981; font-size: 9px; font-weight: 800; text-transform: uppercase; padding: 4px 10px; border-radius: 8px; letter-spacing: 1px; }
 
         .actions-group-cell-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-right: 28px; }

@@ -1,17 +1,22 @@
 rules_version = '2';
 
-// Reglas de Firestore por rol (fase S0). Tests: npm run test:rules (emulador).
+// Reglas de Firestore por rol. Tests: npm run test:rules (emulador; prueba los dos modos).
 //
 // Corte de autenticación en dos pasos (plan, sección 0.6):
-//   Paso A (ahora): legacyMode() = true. Las colecciones que ya usa la app siguen abiertas
+//   Paso A (S0): legacyMode() = true. Las colecciones que ya usa la app siguen abiertas
 //     para que los dispositivos con la versión vieja (sin Firebase Auth) no queden afuera.
 //     Las colecciones NUEVAS (clientes, ledger, config) ya son estrictas desde el día 1.
-//   Paso B: cuando todos los dispositivos estén actualizados (users.appVersion) y sin
-//     borradores pendientes, se cambia legacyMode() a false y se borra users.password.
+//   Paso B (S1, ESTE ARCHIVO): legacyMode() = false. Nada queda abierto sin auth.
+//     Antes de desplegarlo en PRODUCCIÓN (requiere OK explícito de Bruno):
+//       1. todos los usuarios migrados a Auth y con la versión nueva (scripts/migrate-users-to-auth.mjs --status),
+//       2. sin borradores offline pendientes de sincronizar,
+//       3. build de hosting con VITE_AUTH_STEP=B,
+//       4. después del deploy: --purge-passwords para borrar users.password.
+//     Volver al paso A = cambiar legacyMode() a true y redesplegar solo las reglas.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function legacyMode() { return true; }
+    function legacyMode() { return false; }
 
     // Colecciones que solo usa la app nueva: nunca abiertas, ni en paso A.
     function isNewCollection(coll) {
@@ -49,7 +54,25 @@ service cloud.firestore {
     }
 
     // ---------- Operativo (técnicos y admins) ----------
-    match /tambos/{id} { allow read, write: if isActive(); }
+    match /tambos/{id} {
+      allow read, write: if isActive();
+
+      // Repuestos e insumos propios del tambo (M1), con fotos. Tarea de campo: los cargan todos;
+      // borrar un repuesto es solo de admin (las fotos en Storage también).
+      match /parts/{partId} {
+        allow read, create, update: if isActive();
+        allow delete: if isAdmin();
+      }
+
+      // Pendientes que dejan los services (M9). Se crean y resuelven al finalizar un service.
+      match /pendings/{pendingId} {
+        allow read, create: if isActive();
+        allow update: if isActive()
+          && request.resource.data.text == resource.data.text
+          && request.resource.data.originServiceId == resource.data.get('originServiceId', null);
+        allow delete: if isAdmin();
+      }
+    }
     match /tambo_templates/{id} { allow read, write: if isActive(); }
     match /checklists/{id} { allow read, write: if isActive(); }
     match /masterChecklists/{id} { allow read: if isActive(); allow write: if isAdmin(); }

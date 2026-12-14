@@ -7,7 +7,7 @@
 //   2. processPhotoQueue() sube lo pendiente. Corre al iniciar la app y cada vez que vuelve la señal
 //      (startPhotoSync). Si falla, la foto queda en la cola y se reintenta.
 // Mientras tanto, la pantalla puede mostrar la foto local con getLocalPhotoUrl(id).
-import { ref, uploadBytes, getMetadata } from 'firebase/storage';
+import { ref, uploadBytes, getMetadata, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from './firebase';
 import { fitWithin } from '../domain/photos';
 
@@ -60,6 +60,7 @@ export const queuePhoto = async (file, { entity, entityId, caption = '' }) => {
         createdAt: new Date().toISOString(), attempts: 0,
     };
     await tx('readwrite', (s) => s.put(item));
+    notifyQueue();
     processPhotoQueue(); // si hay señal, sube ya; si no, queda en la cola
     return { id, path: item.path, thumbPath: item.thumbPath, caption, status: 'pending', takenAt: item.createdAt };
 };
@@ -106,6 +107,7 @@ export const processPhotoQueue = () => {
                 await tx('readwrite', (s) => s.delete(item.id));
                 done++;
                 listeners.forEach((cb) => cb({ id: item.id, path: item.path }));
+                notifyQueue();
             } catch (err) {
                 console.warn('Foto pendiente, se reintenta luego:', item.id, err.code || err.message);
                 await tx('readwrite', (s) => s.put({ ...item, attempts: item.attempts + 1, lastError: String(err.code || err.message) }));
@@ -124,4 +126,40 @@ export const startPhotoSync = () => {
     window.addEventListener('online', run);
     const timer = setInterval(run, 120000);
     return () => { window.removeEventListener('online', run); clearInterval(timer); };
+};
+
+// ---------- S1: estado de la cola, URLs y borrado ----------
+
+const queueListeners = new Set();
+const notifyQueue = () => {
+    if (!queueListeners.size) return;
+    getPendingPhotos()
+        .then((items) => queueListeners.forEach((cb) => cb(items.map(({ id, path, createdAt, attempts, lastError }) => ({ id, path, createdAt, attempts, lastError })))))
+        .catch(() => {});
+};
+
+/** Escucha la cola de fotos pendientes de subir (sin los blobs). Devuelve la función para desuscribirse. */
+export const watchPhotoQueue = (cb) => {
+    queueListeners.add(cb);
+    notifyQueue();
+    return () => queueListeners.delete(cb);
+};
+
+const urlCache = new Map();
+/** URL para mostrar una foto ya subida (se cachea en memoria). */
+export const getPhotoUrl = (path) => {
+    if (!urlCache.has(path)) {
+        urlCache.set(path, getDownloadURL(ref(storage, path)).catch((e) => { urlCache.delete(path); throw e; }));
+    }
+    return urlCache.get(path);
+};
+
+/** Borra una foto (solo admin, lo controlan las reglas de Storage). Si todavía no subió, la saca de la cola. */
+export const deletePhoto = async (photo) => {
+    await tx('readwrite', (s) => s.delete(photo.id));
+    notifyQueue();
+    for (const path of [photo.path, photo.thumbPath].filter(Boolean)) {
+        try { await deleteObject(ref(storage, path)); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; }
+        urlCache.delete(path);
+    }
 };

@@ -128,6 +128,32 @@ for (const strict of [false, true]) {
             }
         });
 
+        // ---------- S1: repuestos y pendientes del tambo ----------
+        it('repuestos del tambo: todos cargan y editan, solo admin borra', async () => {
+            const tec = as('tec1');
+            await assertSucceeds(setDoc(doc(tec, 'tambos/t1/parts/p1'), { name: 'Pezonera', kind: 'repuesto', photos: [] }));
+            await assertSucceeds(updateDoc(doc(tec, 'tambos/t1/parts/p1'), { model: 'Silicona' }));
+            await assertSucceeds(getDocs(collection(tec, 'tambos/t1/parts')));
+            if (strict) {
+                await assertFails(deleteDoc(doc(tec, 'tambos/t1/parts/p1')));
+                await assertFails(getDocs(collection(anon(), 'tambos/t1/parts')));
+            }
+            await assertSucceeds(deleteDoc(doc(as('admin1'), 'tambos/t1/parts/p1')));
+        });
+
+        it('pendientes: se crean y resuelven, pero no se reescribe el texto ni el origen', async () => {
+            const tec = as('tec1');
+            const ref = doc(tec, 'tambos/t1/pendings/pe1');
+            await assertSucceeds(setDoc(ref, { text: 'Cambiar sello', status: 'open', originServiceId: 's1' }));
+            await assertSucceeds(updateDoc(ref, { status: 'done', resolvedAt: 'x', resolvedInServiceId: 's2' }));
+            if (strict) {
+                await assertFails(updateDoc(ref, { text: 'otro' }));
+                await assertFails(updateDoc(ref, { originServiceId: 'zz' }));
+                await assertFails(deleteDoc(ref));
+            }
+            await assertSucceeds(deleteDoc(doc(as('admin1'), 'tambos/t1/pendings/pe1')));
+        });
+
         it('facturas con CAE no se escriben desde el cliente, ni siendo admin', async () => {
             await assertFails(setDoc(doc(as('admin1'), 'invoices/i1'), { cae: '123' }));
         });

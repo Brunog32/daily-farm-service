@@ -5,6 +5,7 @@ import { useChecklists } from '../hooks/useChecklists';
 import { exportServiceToExcel, getServiceExcelBase64 } from '../utils/exporter';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../services/firebase';
+import ClosingSummary from '../components/ClosingSummary';
 
 const Services = () => {
     const [serviceType, setServiceType] = useState('service');
@@ -261,6 +262,7 @@ const Services = () => {
                                         <div>
                                             <div className="chrono-date">{service.date}</div>
                                             <div className="chrono-time">FIN: {service.endTime || service.startTime}</div>
+                                            {serviceType === 'service' && <ClosingSummary closing={service.closing} />}
                                         </div>
                                     </div>
                                 </td>
@@ -326,6 +328,7 @@ const Services = () => {
                                 <Calendar size={14} className="text-slate-400" />
                                 <span>{service.date} • FIN: {service.endTime || service.startTime}</span>
                             </div>
+                            {serviceType === 'service' && <ClosingSummary closing={service.closing} />}
 
                             <div className="mobile-operator-row">
                                 {(() => {

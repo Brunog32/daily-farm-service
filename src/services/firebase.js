@@ -24,8 +24,8 @@ const functions = getFunctions(app, 'us-central1');
 // Emuladores locales (npm run emulators + VITE_USE_EMULATORS=true): nunca tocan datos reales.
 if (import.meta.env.VITE_USE_EMULATORS === 'true') {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    connectFirestoreEmulator(db, '127.0.0.1', 8080);
-    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    connectFirestoreEmulator(db, '127.0.0.1', Number(import.meta.env.VITE_EMULATOR_FIRESTORE_PORT || 8080));
+    connectStorageEmulator(storage, '127.0.0.1', Number(import.meta.env.VITE_EMULATOR_STORAGE_PORT || 9199));
     connectFunctionsEmulator(functions, '127.0.0.1', 5001);
 }
 

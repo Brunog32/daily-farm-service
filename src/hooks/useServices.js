@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { collection, onSnapshot, addDoc, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, doc, setDoc, query, orderBy } from 'firebase/firestore';
 import { db } from '../services/firebase';
 
 export const useServices = (type = 'service') => {
@@ -16,12 +16,12 @@ export const useServices = (type = 'service') => {
         return () => unsubscribe();
     }, [collectionName]);
 
-    const addService = async (serviceData) => {
+    // Con `id` (el del borrador) la escritura es idempotente: un reintento no duplica el service.
+    const addService = async (serviceData, id = null) => {
         try {
-            await addDoc(collection(db, collectionName), {
-                ...serviceData,
-                createdAt: new Date().toISOString()
-            });
+            const data = { ...serviceData, createdAt: new Date().toISOString() };
+            if (id) await setDoc(doc(db, collectionName, id), data);
+            else await addDoc(collection(db, collectionName), data);
         } catch (err) {
             console.error('Error adding service:', err);
             throw err;

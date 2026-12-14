@@ -26,3 +26,22 @@ describe('clientes', () => {
         expect(tamboClientLabel({ clientId: 'c', clientName: 'X SA' })).toBe('X SA');
     });
 });
+
+import { tamboClientPatch, filterClients, pendingMigrationGroups } from './clients.js';
+
+describe('helpers de clientes (S1)', () => {
+    it('tamboClientPatch denormaliza id y razón social; null desasigna', () => {
+        expect(tamboClientPatch({ id: 'c1', legalName: 'Lechería SA', cuit: '1' })).toEqual({ clientId: 'c1', clientName: 'Lechería SA' });
+        expect(tamboClientPatch(null)).toEqual({ clientId: null, clientName: null });
+    });
+    it('filterClients busca por nombre o CUIT con guiones', () => {
+        const list = [{ legalName: 'Don Jacinto SRL', cuit: '30712345678' }, { legalName: 'La Esperanza', cuit: '20111222333' }];
+        expect(filterClients(list, 'jacinto')).toEqual([list[0]]);
+        expect(filterClients(list, '20-111')).toEqual([list[1]]);
+        expect(filterClients(list, '')).toEqual(list);
+    });
+    it('pendingMigrationGroups ignora los tambos ya asignados', () => {
+        const tambos = [{ id: 't1', owner: 'Pérez' }, { id: 't2', owner: 'perez ' }, { id: 't3', owner: 'Pérez', clientId: 'c1' }];
+        expect(pendingMigrationGroups(tambos)).toEqual([{ owner: 'Pérez', tamboIds: ['t1', 't2'] }]);
+    });
+});

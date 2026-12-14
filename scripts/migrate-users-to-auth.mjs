@@ -4,6 +4,7 @@
  *
  *   node scripts/migrate-users-to-auth.mjs --project dairy-farm-service-dev            (simulación, no escribe)
  *   node scripts/migrate-users-to-auth.mjs --project dairy-farm-service-dev --apply    (escribe)
+ *   node scripts/migrate-users-to-auth.mjs --project dairy-farm-service-dev --status   (solo lee: ¿listos para el paso B?)
  *
  * - uid de Auth = id del documento users/{id}: no cambia ninguna referencia.
  * - Email sintético <usuario>@dfs.local (mismo criterio que la app, src/domain/usernames.js).
@@ -37,11 +38,12 @@ const opt = (name) => {
 const projectId = opt('project');
 const apply = !!opt('apply');
 const purge = !!opt('purge-passwords');
+const status = !!opt('status');
 if (!projectId || projectId === true) {
     console.error('Uso: node scripts/migrate-users-to-auth.mjs --project <id> [--apply] [--purge-passwords] [--allow-prod]');
     process.exit(1);
 }
-if (PROD_PROJECTS.includes(projectId) && !opt('allow-prod')) {
+if (PROD_PROJECTS.includes(projectId) && !opt('allow-prod') && !status) {
     console.error(`"${projectId}" es PRODUCCIÓN. Agregá --allow-prod (después de un backup) si de verdad querés correrlo ahí.`);
     process.exit(1);
 }
@@ -53,6 +55,29 @@ const db = getFirestore();
 const tempPassword = () => crypto.randomBytes(9).toString('base64url').slice(0, 10);
 
 const snap = await db.collection('users').get();
+
+if (status) {
+    // Solo lectura. Checklist del paso B (plan 0.6): todos migrados, todos con la versión nueva, sin borradores.
+    const expected = opt('version');
+    const rows = snap.docs.map((d) => {
+        const u = d.data();
+        return {
+            usuario: u.username || u.name, activo: u.active !== false, migrado: !!u.authUid,
+            version: u.appVersion || '—', ultimaVez: u.lastSeenAt ? u.lastSeenAt.slice(0, 16).replace('T', ' ') : '—',
+            password: u.password !== undefined ? 'SÍ' : 'no',
+        };
+    });
+    console.table(rows);
+    const activos = rows.filter((r) => r.activo);
+    const sinMigrar = activos.filter((r) => !r.migrado).map((r) => r.usuario);
+    const viejos = expected ? activos.filter((r) => r.version !== expected).map((r) => r.usuario) : activos.filter((r) => r.version === '—').map((r) => r.usuario);
+    const [srv, urg] = await Promise.all([db.collection('servicesTemp').count().get(), db.collection('urgenciasTemp').count().get()]);
+    console.log(`\nSin migrar a Auth: ${sinMigrar.join(', ') || 'ninguno'}`);
+    console.log(`${expected ? `Sin la versión ${expected}` : 'Nunca abrieron la versión con Auth'}: ${viejos.join(', ') || 'ninguno'}`);
+    console.log(`Borradores en el servidor: ${srv.data().count} services, ${urg.data().count} urgencias (los que están solo en un celular sin señal no se ven acá)`);
+    console.log(sinMigrar.length || viejos.length ? '\n=> Todavía NO conviene pasar al paso B.' : '\n=> Listo para el paso B (confirmá también que nadie tenga borradores offline).');
+    process.exit(0);
+}
 console.log(`${apply ? 'APLICANDO' : 'SIMULACIÓN (agregá --apply para escribir)'} en ${projectId}: ${snap.size} usuarios\n`);
 
 const seenEmails = new Map();

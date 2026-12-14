@@ -41,9 +41,26 @@ export const tamboClientLabel = (tambo) => tambo?.clientName || (tambo?.clientId
 export const groupTambosByOwner = (tambos) => {
     const groups = new Map();
     for (const t of tambos) {
-        const key = String(t.owner ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const key = String(t.owner ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
         if (!groups.has(key)) groups.set(key, { owner: String(t.owner ?? '').trim() || '(sin dueño)', tamboIds: [] });
         groups.get(key).tamboIds.push(t.id);
     }
     return [...groups.values()].sort((a, b) => b.tamboIds.length - a.tamboIds.length);
 };
+
+/** Campos denormalizados que lleva cada tambo de un cliente (el técnico no puede leer `clients`). */
+export const tamboClientPatch = (client) => (client
+    ? { clientId: client.id, clientName: client.legalName }
+    : { clientId: null, clientName: null });
+
+/** Búsqueda por razón social o CUIT (con o sin guiones). */
+export const filterClients = (clients, term) => {
+    const t = String(term ?? '').trim().toLowerCase();
+    if (!t) return clients;
+    const digits = t.replace(/\D/g, '');
+    return clients.filter((c) => String(c.legalName ?? '').toLowerCase().includes(t)
+        || (digits.length >= 3 && String(c.cuit ?? '').includes(digits)));
+};
+
+/** Tambos todavía sin cliente, agrupados por `owner` para proponer clientes (migración asistida). */
+export const pendingMigrationGroups = (tambos) => groupTambosByOwner(tambos.filter((t) => !t.clientId));

@@ -57,6 +57,19 @@ const generateServiceWorkbook = (serviceData, allChecklists = null, resolvedOper
     summarySheet.addRow(['ID REPORTE:', serviceData.id]);
     summarySheet.addRow(['HORA INICIO:', serviceData.startTime]);
     summarySheet.addRow(['HORA FIN:', serviceData.endTime || '-']);
+
+    // Cierre del service (M9). Services viejos sin cierre: "—".
+    const c = serviceData.closing;
+    const dash = (v) => (v === null || v === undefined || v === '' ? '—' : v);
+    summarySheet.addRow(['MOVILIDAD (VIAJES):', dash(c?.trips)]);
+    summarySheet.addRow(['HORAS:', dash(c?.hours)]);
+    summarySheet.addRow(['PERSONAS:', dash(c?.peopleCount)]);
+    summarySheet.addRow(['HORAS-HOMBRE:', dash(c?.laborHours)]);
+    summarySheet.addRow(['FOTOS:', c ? (c.photos || []).length : '—']);
+    const pendings = (c?.pendings || []).filter((p) => String(p.text || '').trim());
+    summarySheet.addRow(['PENDIENTES:', c ? pendings.length : '—']);
+    pendings.forEach((p) => summarySheet.addRow(['', `• ${p.text}`]));
+    if (c?.notes) summarySheet.addRow(['OBSERVACIONES:', c.notes]);
     summarySheet.addRow([]);
 
     summarySheet.addRow(['PROTOCOLOS INCLUIDOS EN ESTE ARCHIVO:']).font = { bold: true };

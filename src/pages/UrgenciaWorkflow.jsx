@@ -8,6 +8,7 @@ import { useChecklists } from '../hooks/useChecklists';
 import Checklist from '../components/Checklist';
 import MaterialsChecklist from '../components/MaterialsChecklist';
 import { exportServiceToExcel } from '../utils/exporter';
+import { watchParts } from '../services/tambosData';
 
 const STAGE_KEYS = {
     'URGENCIAS': 'urgencia'
@@ -41,6 +42,11 @@ const UrgenciaWorkflow = () => {
             navigate('/urgencias-hub');
         }
     }, [serviceId, draftsLoading]);
+
+    // M5: repuestos del tambo para el (i) de los ítems "según tambo".
+    const [tamboParts, setTamboParts] = useState([]);
+    const tamboId = draft?.tamboId;
+    useEffect(() => (tamboId ? watchParts(tamboId, setTamboParts) : undefined), [tamboId]);
 
     useEffect(() => {
         if (!loadingChecklists && checklists.length > 0) {
@@ -372,6 +378,7 @@ const UrgenciaWorkflow = () => {
                                 <Checklist
                                     title={activeSection.title}
                                     items={activeSection.items}
+                                    tamboParts={tamboParts}
                                     values={draft[STAGE_KEYS[activeGroup]]?.data?.sections[activeSection.id] || {}}
                                     onChange={(idxOrObj, val) => {
                                         if (typeof idxOrObj === 'object') {
