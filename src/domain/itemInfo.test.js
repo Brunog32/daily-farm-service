@@ -20,3 +20,19 @@ describe('ítems según tambo', () => {
         expect(matchingParts('Forzador (según tambo)', parts)).toEqual([]);
     });
 });
+
+describe('brandModelText', () => {
+    it('marca y modelo de lo instalado, sin repetir; vacío si no hay nada cargado', async () => {
+        const { brandModelText } = await import('./itemInfo.js');
+        const parts = [
+            { label: 'Bomba de vacío', brand: 'DeLaval', model: 'DVP 1250' },
+            { label: 'Bomba de vacio', brand: 'DeLaval', model: 'DVP 1250' },
+            { label: 'Forzador', brand: '', model: '' },
+            { label: 'Resistencias', brand: 'Eskabe' },
+        ];
+        expect(brandModelText('Bomba de vacio (según tambo)', parts)).toBe('DeLaval · DVP 1250');
+        expect(brandModelText('Forzador (según tambo)', parts)).toBe('');
+        expect(brandModelText('Resistencias (según tambo)', parts)).toBe('Eskabe');
+        expect(brandModelText('Bomba de lavado (según tambo)', parts)).toBe('');
+    });
+});
