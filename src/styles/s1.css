@@ -232,3 +232,12 @@ a.s1-tambo-card:hover { border-color: #5558fa55; }
   .s1-comp-value { flex-basis: 100%; padding-left: 24px; }
 }
 .s1-card .s1-muted .s1-link-btn, .s1-planilla-history .s1-link-btn { color: var(--s1-info); padding: 0 4px; }
+/* (i) M5: marca y modelo destacados */
+.s1-info-bm { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; align-items: baseline; }
+.s1-info-bm dt { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
+.s1-info-bm dd { margin: 0; font-size: 1.05rem; font-weight: 800; color: #111; }
+.s1-info-bm dd .s1-muted { font-size: 0.85rem; font-weight: 600; }
+.s1-info-pop .s1-info-sub { font-size: 0.8rem; font-weight: 600; color: #475569; }
+.s1-info-part + .s1-info-part { border-top: 1px solid #e2e8f0; padding-top: 8px; }
+/* Cada fila del checklist anima con transform y arma su propio contexto de apilado: la fila con el (i) abierto va arriba de las siguientes. */
+.checklist-item-row:has(.s1-info-pop), .material-row-refined:has(.s1-info-pop) { position: relative; z-index: 50; }
