@@ -53,7 +53,7 @@
 .s1-tabs::-webkit-scrollbar { display: none; }
 .s1-tabs button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: none; background: transparent; color: var(--s1-label); font-weight: 800; font-size: 0.85rem; white-space: nowrap; cursor: pointer; }
 .s1-tabs button.active { background: #fff; color: #111; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-.s1-tabs button:focus-visible, .s1-icon-btn:focus-visible, .s1-check:focus-visible { outline: 2px solid #5558fa; outline-offset: 2px; }
+.s1-tabs button:focus-visible, .s1-icon-btn:focus-visible, .s1-info-btn:focus-visible, .s1-check:focus-visible { outline: 2px solid #5558fa; outline-offset: 2px; }
 
 /* Formularios */
 .s1-form { gap: 16px; }
@@ -133,6 +133,13 @@
 .s1-queue-pop ul { margin: 0; padding-left: 18px; font-size: 12px; font-weight: 700; color: #111; max-height: 160px; overflow: auto; }
 
 /* Info de ítems "según tambo" */
+.s1-iteminfo { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.s1-info-btn { width: 32px; height: 32px; border-radius: 10px; border: none; background: var(--s1-info-bg); color: #5558fa; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+.s1-info-btn::after { content: ''; position: absolute; inset: -6px; } /* área táctil de 44 px */
+.s1-info-pop { position: absolute; left: 0; top: calc(100% + 6px); width: min(340px, 80vw); background: #fff; border: 1.5px solid #e2e8f0; border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.14); padding: 14px 16px; z-index: 300; display: flex; flex-direction: column; gap: 10px; text-align: left; text-transform: none; letter-spacing: normal; }
+.s1-info-pop p { margin: 0; font-size: 0.85rem; font-weight: 600; color: #111; line-height: 1.4; }
+.s1-info-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.9rem; color: #111; }
+.s1-info-part { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 
 /* Cierre del service */
 .s1-closing { display: flex; flex-direction: column; gap: 16px; }
@@ -225,6 +232,15 @@ a.s1-tambo-card:hover { border-color: #5558fa55; }
   .s1-comp-value { flex-basis: 100%; padding-left: 24px; }
 }
 .s1-card .s1-muted .s1-link-btn, .s1-planilla-history .s1-link-btn { color: var(--s1-info); padding: 0 4px; }
+/* (i) M5: marca y modelo destacados */
+.s1-info-bm { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; align-items: baseline; }
+.s1-info-bm dt { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
+.s1-info-bm dd { margin: 0; font-size: 1.05rem; font-weight: 800; color: #111; }
+.s1-info-bm dd .s1-muted { font-size: 0.85rem; font-weight: 600; }
+.s1-info-pop .s1-info-sub { font-size: 0.8rem; font-weight: 600; color: #475569; }
+.s1-info-part + .s1-info-part { border-top: 1px solid #e2e8f0; padding-top: 8px; }
+/* Cada fila del checklist anima con transform y arma su propio contexto de apilado: la fila con el (i) abierto va arriba de las siguientes. */
+.checklist-item-row:has(.s1-info-pop), .material-row-refined:has(.s1-info-pop) { position: relative; z-index: 50; }
 /* Lista de tambos: localidad con ubicación registrada → link a Google Maps */
 .tambo-place-link { display: inline-flex; align-items: center; gap: inherit; color: #5558fa; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; min-height: 32px; }
 .tambo-place-link:hover { color: #4447d1; }

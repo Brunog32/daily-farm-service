@@ -1,5 +1,6 @@
 import { Check, X, Minus } from 'lucide-react';
-import { isPerTamboItem, brandModelText } from '../domain/itemInfo';
+import ItemInfo from './ItemInfo';
+import { isPerTamboItem } from '../domain/itemInfo';
 
 const SpecBadge = ({ value }) => (
   <span style={{
@@ -37,9 +38,6 @@ const Checklist = ({ title, items, values, onChange, tamboSpecs, tamboParts = []
           const specValue = specKey && tamboSpecs ? tamboSpecs[specKey] : null;
           const hasSpecValue = !!(specValue && String(specValue).trim());
           const isDynamic = !!specKey;
-          // Ítems "según tambo" (sin valor de planilla): el recuadro muestra marca y modelo cargados en el establecimiento.
-          const isBrandModel = !isDynamic && isPerTamboItem(item);
-          const brandModel = isBrandModel ? brandModelText(item, tamboParts) : '';
           const status = values[index] || null;
           const currentText = values[`${index}_text`] || '';
 
@@ -72,6 +70,7 @@ const Checklist = ({ title, items, values, onChange, tamboSpecs, tamboParts = []
                 <div className="checklist-subsection-header animate-fade-in shadow-soft" style={{ justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
                     <div className="subsection-accent" />
+                    {isPerTamboItem(item) && <ItemInfo item={item} specValue={specValue} tamboParts={tamboParts} />}
                     {isDynamic ? (
                       hasSpecValue ? (
                         <>
@@ -192,21 +191,7 @@ const Checklist = ({ title, items, values, onChange, tamboSpecs, tamboParts = []
                 <div className="row-number-pill">{itemCounter}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span className="row-text-main">{itemName}</span>
-                  {isBrandModel && (
-                    <div style={{ marginTop: '4px' }}>
-                      {brandModel ? (
-                        <SpecBadge value={brandModel} />
-                      ) : (
-                        <input
-                          type="text"
-                          className="dynamic-text-input"
-                          placeholder="Sin marca ni modelo en el establecimiento, escriba el valor"
-                          value={currentText}
-                          onChange={(e) => onChange(`${index}_text`, e.target.value)}
-                        />
-                      )}
-                    </div>
-                  )}
+                  {isPerTamboItem(item) && <ItemInfo item={item} specValue={specValue} tamboParts={tamboParts} />}
                   {isDynamic && (
                     <div style={{ marginTop: '4px' }}>
                       {hasSpecValue ? (

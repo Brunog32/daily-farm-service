@@ -204,7 +204,7 @@ const UrgenciaWorkflow = () => {
             navigate('/services');
 
             setTimeout(() => {
-                exportServiceToExcel(serviceRecord, checklists, resolvedName, null, tamboParts).catch(err => {
+                exportServiceToExcel(serviceRecord, checklists, resolvedName).catch(err => {
                     console.log("Exportar archivo en background cancelado o con error:", err);
                 });
             }, 1000);

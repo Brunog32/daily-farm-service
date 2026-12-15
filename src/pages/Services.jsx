@@ -52,7 +52,7 @@ const Services = () => {
     }, []);
 
     const loadTamboSpecs = async (tamboId) => {
-        if (!tamboId) return { specs: null, parts: [] };
+        if (!tamboId) return null;
         try {
             const [snap, comps] = await Promise.all([
                 getDocs(query(collection(db, 'tambo_templates'), where('tamboId', '==', tamboId))),
@@ -68,10 +68,9 @@ const Services = () => {
                 }
             });
             // Lo editado en la app sobre cada componente gana sobre la planilla.
-            const parts = comps ? comps.docs.map((d) => d.data()) : [];
-            return { specs: componentsToSpecs(parts, Object.keys(merged).length ? merged : null), parts };
+            return componentsToSpecs(comps ? comps.docs.map((d) => d.data()) : [], Object.keys(merged).length ? merged : null);
         } catch {
-            return { specs: null, parts: [] };
+            return null;
         }
     };
 
@@ -80,8 +79,8 @@ const Services = () => {
             if (!service) return;
             const userData = usersMap[service.operator?.toLowerCase() || ''];
             const resolvedName = userData ? userData.fullName : service.operator;
-            const { specs, parts } = await loadTamboSpecs(service.tamboId);
-            await exportServiceToExcel(service, checklists, resolvedName, specs, parts);
+            const tamboSpecs = await loadTamboSpecs(service.tamboId);
+            await exportServiceToExcel(service, checklists, resolvedName, tamboSpecs);
         } catch (err) {
             console.error('Error in export:', err);
             alert('Error descargando el archivo Excel.');
@@ -94,10 +93,10 @@ const Services = () => {
             const webAppUrl = 'https://script.google.com/macros/s/AKfycbzUMyDRuVFPIFQ1k4iPNxgpfId7iBaeO37Xnm0aygR-RiDg-ysrOOhH_W91wvKLOLkXHA/exec';
             const userData = usersMap[service.operator?.toLowerCase()];
             const resolvedName = userData ? userData.fullName : service.operator;
-            const { specs: tamboSpecs, parts: tamboParts } = await loadTamboSpecs(service.tamboId);
+            const tamboSpecs = await loadTamboSpecs(service.tamboId);
 
             setIsUploading(true);
-            const { base64, filename } = await getServiceExcelBase64(service, checklists, resolvedName, tamboSpecs, tamboParts);
+            const { base64, filename } = await getServiceExcelBase64(service, checklists, resolvedName, tamboSpecs);
 
             const response = await fetch(webAppUrl, {
                 method: 'POST',
