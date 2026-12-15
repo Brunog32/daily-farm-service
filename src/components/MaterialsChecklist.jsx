@@ -1,5 +1,5 @@
 import { Package } from 'lucide-react';
-import { isPerTamboItem, brandModelText } from '../domain/itemInfo';
+import { isPerTamboItem, componentValueText } from '../domain/itemInfo';
 
 const MaterialsChecklist = ({ items, values, onChange, tamboSpecs, tamboParts = [] }) => {
   return (
@@ -12,9 +12,9 @@ const MaterialsChecklist = ({ items, values, onChange, tamboSpecs, tamboParts = 
           const specValue = specKey && tamboSpecs ? tamboSpecs[specKey] : null;
           const hasSpecValue = !!(specValue && String(specValue).trim());
           const isDynamic = !!specKey;
-          // Ítems "según tambo" (sin valor de planilla): el recuadro muestra marca y modelo cargados en el establecimiento.
-          const isBrandModel = !isDynamic && isPerTamboItem(item);
-          const brandModel = isBrandModel ? brandModelText(item, tamboParts) : '';
+          // Ítems "según tambo" (sin valor de planilla): el recuadro muestra el valor cargado en el establecimiento.
+          const isPerTambo = !isDynamic && isPerTamboItem(item);
+          const itemValue = isPerTambo ? componentValueText(item, tamboParts) : '';
 
           const currentValue = values[index] || 0;
           const currentText = values[`${index}_text`] || '';
@@ -36,21 +36,21 @@ const MaterialsChecklist = ({ items, values, onChange, tamboSpecs, tamboParts = 
           return (
             <div key={index} className="material-row-refined animate-fade-in shadow-soft">
               <div className="material-info-part">
-                <div className="icon-badge-centered" style={{ background: isDynamic || isBrandModel ? '#fefce8' : '#f8f9fa' }}>
-                  <Package size={20} className={isDynamic || isBrandModel ? 'text-amber-400' : 'text-slate-300'} />
+                <div className="icon-badge-centered" style={{ background: isDynamic || isPerTambo ? '#fefce8' : '#f8f9fa' }}>
+                  <Package size={20} className={isDynamic || isPerTambo ? 'text-amber-400' : 'text-slate-300'} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <h4 className="material-name-heading">
                     {itemName}
                   </h4>
-                  {isBrandModel && (
-                    brandModel ? (
-                      <span className="material-spec-badge">{brandModel}</span>
+                  {isPerTambo && (
+                    itemValue ? (
+                      <span className="material-spec-badge">{itemValue}</span>
                     ) : (
                       <input
                         type="text"
                         className="dynamic-text-input"
-                        placeholder="Sin marca ni modelo en el establecimiento, escriba el valor"
+                        placeholder="Sin valor en el establecimiento, escriba el valor"
                         value={currentText}
                         onChange={(e) => onChange(`${index}_text`, e.target.value)}
                       />

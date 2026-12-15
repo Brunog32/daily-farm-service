@@ -1,5 +1,5 @@
-// Info de los ítems "según tambo" (M5). Decisión de Bruno (15/12/2026): el (i) muestra sobre todo la marca y
-// el modelo del componente cargado en Instalaciones del tambo; no hay textos genéricos de "qué mirar".
+// Ítems "según tambo" (M5). Decisión de Bruno (15/12/2026): sin ícono (i); el recuadro amarillo muestra el
+// "Valor / descripción" del componente cargado en Instalaciones del tambo.
 
 const strip = (s) => String(s ?? '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -31,9 +31,11 @@ export const matchingParts = (item, parts = []) => {
 };
 
 /**
- * Texto del recuadro amarillo de un ítem "según tambo": marca y modelo de lo instalado (componentes del
- * establecimiento). Si hay varios, se separan con " / ". '' si no hay nada cargado.
+ * Texto del recuadro amarillo de un ítem "según tambo": el "Valor / descripción" de lo instalado (componentes
+ * del establecimiento). Si hay varios, se separan con " / ". '' si no hay nada cargado.
+ * Decisión de Bruno (15/12/2026): en operaciones solo se muestra el valor; marca, modelo y demás datos
+ * quedan para los ítems del catálogo de proveedores.
  */
-export const brandModelText = (item, parts = []) => [...new Set(matchingParts(item, parts)
-    .map((p) => [p.brand, p.model].map((v) => String(v ?? '').trim()).filter(Boolean).join(' · '))
+export const componentValueText = (item, parts = []) => [...new Set(matchingParts(item, parts)
+    .map((p) => String(p.value ?? '').trim())
     .filter(Boolean))].join(' / ');
