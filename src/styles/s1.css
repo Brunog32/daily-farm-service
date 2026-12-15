@@ -245,3 +245,6 @@ a.s1-tambo-card:hover { border-color: #5558fa55; }
 .tambo-place-link { display: inline-flex; align-items: center; gap: inherit; color: #5558fa; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; min-height: 32px; }
 .tambo-place-link:hover { color: #4447d1; }
 .tambo-place-link:focus-visible { outline: 2px solid #5558fa; outline-offset: 2px; border-radius: 4px; }
+/* Ubicación: latitud y longitud chicas y en el mismo renglón (también en celular) */
+.s1-coords { display: flex; gap: 12px; }
+.s1-coords .s1-field { flex: 1 1 0; max-width: 160px; }

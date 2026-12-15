@@ -187,8 +187,8 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
     if (editing) {
         return (
             <form className="s1-form s1-card" onSubmit={save}>
-                <div className="s1-grid-2">
-                    <div className="s1-field"><label htmlFor="u-loc">Localidad</label><input id="u-loc" value={form.locality} onChange={set('locality')} /></div>
+                <div className="s1-field narrow"><label htmlFor="u-loc">Localidad</label><input id="u-loc" value={form.locality} onChange={set('locality')} /></div>
+                <div className="s1-coords">
                     <div className={`s1-field ${errors.lat ? 'has-error' : ''}`}>
                         <label htmlFor="u-lat">Latitud</label>
                         <input id="u-lat" inputMode="decimal" value={form.lat} onChange={set('lat')} placeholder="-31.420000" />
