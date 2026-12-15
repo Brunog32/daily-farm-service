@@ -46,6 +46,7 @@ const DatosTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
         setForm({
             name: tambo.name || '', owner: tambo.owner || '', clientId: tambo.clientId || '',
             managerName: tambo.manager?.name || '', managerPhone: tambo.manager?.phone || '',
+            email: tambo.email || '', phone: tambo.phone || '',
         });
         setError('');
         setEditing(true);
@@ -54,10 +55,13 @@ const DatosTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
     const save = async (e) => {
         e.preventDefault();
         if (!form.name.trim()) return setError('El nombre es obligatorio');
+        const email = form.email.trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError('El email no es válido');
         try {
             await updateTambo(tambo.id, {
                 name: form.name.trim(), owner: form.owner.trim(),
                 manager: { name: form.managerName.trim(), phone: form.managerPhone.trim() },
+                email, phone: form.phone.trim(),
             });
             if ((form.clientId || null) !== (tambo.clientId || null)) {
                 await assignTambos(clients.find((c) => c.id === form.clientId) || null, [tambo.id]);
@@ -83,6 +87,8 @@ const DatosTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
                     </div>
                     <div className="s1-field"><label htmlFor="t-mn">Encargado</label><input id="t-mn" value={form.managerName} onChange={set('managerName')} /></div>
                     <div className="s1-field"><label htmlFor="t-mp">Teléfono del encargado</label><input id="t-mp" inputMode="tel" value={form.managerPhone} onChange={set('managerPhone')} /></div>
+                    <div className="s1-field"><label htmlFor="t-email">Email del establecimiento</label><input id="t-email" type="email" inputMode="email" value={form.email} onChange={set('email')} /></div>
+                    <div className="s1-field"><label htmlFor="t-phone">Teléfono del establecimiento</label><input id="t-phone" inputMode="tel" value={form.phone} onChange={set('phone')} /></div>
                     <div className="s1-field"><label htmlFor="t-owner">Dueño (texto anterior)</label><input id="t-owner" value={form.owner} onChange={set('owner')} /></div>
                 </div>
                 {error && <p className="s1-error">{error}</p>}
@@ -106,6 +112,8 @@ const DatosTab = ({ tambo, canEdit, isAdmin, blockReason }) => {
                     <dt>Cliente</dt>
                     <dd>{isAdmin && tambo.clientId ? <Link to={`/clientes/${tambo.clientId}`}>{tamboClientLabel(tambo)}</Link> : tamboClientLabel(tambo)}</dd>
                     <dt>Encargado</dt><Value>{[tambo.manager?.name, tambo.manager?.phone].filter(Boolean).join(' · ')}</Value>
+                    <dt>Email</dt><Value>{tambo.email ? <a href={`mailto:${tambo.email}`}>{tambo.email}</a> : null}</Value>
+                    <dt>Teléfono</dt><Value>{tambo.phone ? <a href={`tel:${tambo.phone}`}>{tambo.phone}</a> : null}</Value>
                     <dt>Dueño (texto anterior)</dt><Value>{tambo.owner}</Value>
                 </dl>
             </section>
