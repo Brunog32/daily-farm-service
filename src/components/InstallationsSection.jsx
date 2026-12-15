@@ -20,6 +20,7 @@ const kindLabel = (k) => COMPONENT_KINDS.find((x) => x.id === k)?.label || 'Dato
 const ComponentForm = ({ initial, systems, onCancel, onSave }) => {
     const [form, setForm] = useState({
         system: initial?.system || '', label: initial?.label || '', value: initial?.value || '', kind: initial?.kind || 'dato',
+        // Marca y modelo no se muestran por ahora (decisión de Bruno), pero se conservan al guardar.
         brand: initial?.brand || '', model: initial?.model || '', quantity: initial?.quantity ?? '', notes: initial?.notes || '',
     });
     const [errors, setErrors] = useState({});
@@ -54,14 +55,6 @@ const ComponentForm = ({ initial, systems, onCancel, onSave }) => {
                         {COMPONENT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
                     </select>
                 </div>
-                <div className="s1-field">
-                    <label htmlFor={`c-brand-${id}`}>Marca</label>
-                    <input id={`c-brand-${id}`} value={form.brand} onChange={set('brand')} />
-                </div>
-                <div className="s1-field">
-                    <label htmlFor={`c-model-${id}`}>Modelo / medida</label>
-                    <input id={`c-model-${id}`} value={form.model} onChange={set('model')} />
-                </div>
                 <div className={`s1-field ${errors.quantity ? 'has-error' : ''}`}>
                     <label htmlFor={`c-qty-${id}`}>Cantidad</label>
                     <input id={`c-qty-${id}`} inputMode="numeric" value={form.quantity} onChange={set('quantity')} placeholder="Opcional" />
@@ -83,13 +76,13 @@ const ComponentForm = ({ initial, systems, onCancel, onSave }) => {
 const ComponentRow = ({ c, tamboId, user, isAdmin, systems, open, onToggle }) => {
     const [editing, setEditing] = useState(false);
     const photos = c.photos || [];
-    const details = [['Marca', c.brand], ['Modelo', c.model], ['Cantidad', c.quantity ?? ''], ['Notas', c.notes]].filter(([, v]) => v !== '' && v != null);
+    const details = [['Cantidad', c.quantity ?? ''], ['Notas', c.notes]].filter(([, v]) => v !== '' && v != null);
     return (
         <li className={`s1-comp ${open ? 'open' : ''}`}>
             <button type="button" className="s1-comp-row" aria-expanded={open} onClick={onToggle}>
                 {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 <span className="s1-comp-label">{c.label}</span>
-                <span className="s1-comp-value">{c.value || (c.brand || c.model ? [c.brand, c.model].filter(Boolean).join(' · ') : '—')}</span>
+                <span className="s1-comp-value">{c.value || '—'}</span>
                 {c.kind && c.kind !== 'dato' && <span className={`s1-chip ${c.kind === 'insumo' ? 'teal' : 'info'}`}>{kindLabel(c.kind)}</span>}
                 {c.missingFromPlanilla && <span className="s1-chip warn">No está en la planilla nueva</span>}
                 {photos.length > 0 && <span className="s1-comp-photos" aria-label={`${photos.length} fotos`}><Camera size={14} /> {photos.length}</span>}
@@ -238,7 +231,7 @@ const InstallationsSection = ({ tamboId, user, isAdmin, canUploadPlanilla, block
             />
 
             <div className="s1-section-head s1-comp-toolbar">
-                <div className="s1-search"><Search size={18} /><input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar componente, marca, modelo…" aria-label="Buscar componente" /></div>
+                <div className="s1-search"><Search size={18} /><input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar componente o valor…" aria-label="Buscar componente" /></div>
                 {!adding && <button type="button" className="btn-primary-jm btn-sm" onClick={() => setAdding(true)}><Plus size={16} /> Agregar componente</button>}
             </div>
 

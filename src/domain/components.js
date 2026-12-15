@@ -152,11 +152,11 @@ export const groupBySystem = (components = []) => {
     return [...list.filter((g) => g.system !== OTHER_SYSTEM), ...list.filter((g) => g.system === OTHER_SYSTEM)];
 };
 
-/** Filtro de la búsqueda: campo, valor, marca, modelo, notas o sistema. */
+/** Filtro de la búsqueda: campo, valor, notas o sistema (marca y modelo no se muestran por ahora). */
 export const filterComponents = (components = [], q = '') => {
     const t = strip(q).trim();
     if (!t) return components;
-    return components.filter((c) => strip([c.system, c.label, c.value, c.brand, c.model, c.notes].join(' ')).includes(t));
+    return components.filter((c) => strip([c.system, c.label, c.value, c.notes].join(' ')).includes(t));
 };
 
 /** Sistemas existentes, para elegir al agregar un componente a mano. */

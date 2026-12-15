@@ -92,10 +92,11 @@ describe('edición y vistas', () => {
         ]);
         expect(g.map((x) => x.system)).toEqual(['ORDEÑE', 'FRIO', OTHER_SYSTEM]);
     });
-    it('filterComponents busca sin acentos en valor y marca', () => {
+    it('filterComponents busca sin acentos en campo y valor (no en la marca, que no se muestra)', () => {
         const list = [{ label: 'Bomba', value: 'vacío', brand: '' }, { label: 'Gas', value: 'R22', brand: 'Freón' }];
         expect(filterComponents(list, 'vacio')).toHaveLength(1);
-        expect(filterComponents(list, 'freon')[0].label).toBe('Gas');
+        expect(filterComponents(list, 'r22')[0].label).toBe('Gas');
+        expect(filterComponents(list, 'freon')).toHaveLength(0);
     });
     it('componentsToSpecs: lo editado en la app gana sobre la planilla', () => {
         expect(componentsToSpecs([{ label: 'Gas', value: 'R404A' }], { Gas: 'R22', Otro: '1' })).toEqual({ Gas: 'R404A', Otro: '1' });
