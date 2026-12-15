@@ -29,3 +29,11 @@ export const matchingParts = (item, parts = []) => {
         return name.includes(base) || (words.length > 0 && words.every((w) => name.includes(w)));
     });
 };
+
+/**
+ * Texto del recuadro amarillo de un ítem "según tambo": marca y modelo de lo instalado (componentes del
+ * establecimiento). Si hay varios, se separan con " / ". '' si no hay nada cargado.
+ */
+export const brandModelText = (item, parts = []) => [...new Set(matchingParts(item, parts)
+    .map((p) => [p.brand, p.model].map((v) => String(v ?? '').trim()).filter(Boolean).join(' · '))
+    .filter(Boolean))].join(' / ');
