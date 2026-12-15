@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, enableIndexedDbPersistence, connectFirestoreEmulator } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator } from "firebase/firestore";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
@@ -16,7 +16,10 @@ const firebaseConfig = {
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+// Cache local persistente (IndexedDB) compartido entre pestañas: la app funciona sin señal y las
+// escrituras se encolan. Reemplaza a enableIndexedDbPersistence (obsoleta), que fallaba con 2 pestañas abiertas.
+// Si el navegador no soporta IndexedDB, el SDK sigue andando solo con memoria (y lo avisa en consola).
+const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const auth = getAuth(app);
 const storage = getStorage(app);
 const functions = getFunctions(app, 'us-central1');
@@ -28,16 +31,5 @@ if (import.meta.env.VITE_USE_EMULATORS === 'true') {
     connectStorageEmulator(storage, '127.0.0.1', Number(import.meta.env.VITE_EMULATOR_STORAGE_PORT || 9199));
     connectFunctionsEmulator(functions, '127.0.0.1', 5001);
 }
-
-// Enable offline persistence
-enableIndexedDbPersistence(db).catch((err) => {
-    if (err.code === 'failed-precondition') {
-        // Multiple tabs open, persistence can only be enabled in one tab at a a time.
-        console.warn('Persistence failed-precondition');
-    } else if (err.code === 'unimplemented') {
-        // The current browser does not support all of the features required to enable persistence
-        console.warn('Persistence unimplemented');
-    }
-});
 
 export { app, db, auth, storage, functions };

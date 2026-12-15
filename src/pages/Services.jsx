@@ -265,7 +265,7 @@ const Services = () => {
                                         <div>
                                             <div className="chrono-date">{service.date}</div>
                                             <div className="chrono-time">FIN: {service.endTime || service.startTime}</div>
-                                            {serviceType === 'service' && <ClosingSummary closing={service.closing} />}
+                                            <ClosingSummary closing={service.closing} />
                                         </div>
                                     </div>
                                 </td>
@@ -331,7 +331,7 @@ const Services = () => {
                                 <Calendar size={14} className="text-slate-400" />
                                 <span>{service.date} • FIN: {service.endTime || service.startTime}</span>
                             </div>
-                            {serviceType === 'service' && <ClosingSummary closing={service.closing} />}
+                            <ClosingSummary closing={service.closing} />
 
                             <div className="mobile-operator-row">
                                 {(() => {

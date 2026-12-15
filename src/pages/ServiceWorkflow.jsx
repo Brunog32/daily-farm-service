@@ -11,7 +11,7 @@ import Checklist from '../components/Checklist';
 import MaterialsChecklist from '../components/MaterialsChecklist';
 import { exportServiceToExcel } from '../utils/exporter';
 import ServiceClosing from '../components/ServiceClosing';
-import { emptyClosing, validateClosing, laborHours } from '../domain/serviceClosing';
+import { emptyClosing, validateClosing, closingRecord } from '../domain/serviceClosing';
 import { watchComponents, watchPendings, persistServicePendings } from '../services/tambosData';
 import { componentsToSpecs } from '../domain/components';
 import { deletePhoto } from '../services/photos';
@@ -197,17 +197,7 @@ const ServiceWorkflow = () => {
                 sections: allSections,
                 status: 'completado',
                 draftId: draft.id,
-                closing: {
-                    trips: closingState.trips,
-                    hours: closingState.hours,
-                    peopleCount: closingState.peopleCount,
-                    laborHours: laborHours(closingState),
-                    distanceKmUsed: typeof tamboDoc?.distanceKm === 'number' ? tamboDoc.distanceKm : null,
-                    pendings: (closingState.pendings || []).map((p) => ({ ...p, text: String(p.text).trim() })),
-                    resolvedPendingIds: closingState.resolvedPendingIds || [],
-                    photos: closingState.photos || [],
-                    notes: String(closingState.notes || '').trim(),
-                },
+                closing: closingRecord(closingState, tamboDoc),
                 ...(tamboDoc?.clientId ? { clientId: tamboDoc.clientId } : {}),
             };
 

@@ -23,7 +23,7 @@ export const validateClosing = (closing) => {
     const c = closing || {};
     const errors = {};
     const hours = Number(c.hours);
-    if (c.hours === null || c.hours === undefined || c.hours === '' || !Number.isFinite(hours)) errors.hours = 'Cargá las horas del service';
+    if (c.hours === null || c.hours === undefined || c.hours === '' || !Number.isFinite(hours)) errors.hours = 'Cargá las horas trabajadas';
     else if (hours < HOURS_MIN || hours > HOURS_MAX) errors.hours = `Horas entre ${HOURS_MIN} y ${HOURS_MAX}`;
     else if (!isHalfStep(hours)) errors.hours = 'Horas en pasos de media hora';
 
@@ -109,3 +109,16 @@ export const closingSummary = (closing) => {
     if (closing.trips != null) parts.push(`${closing.trips} ${closing.trips === 1 ? 'viaje' : 'viajes'}`);
     return parts.join(' · ') || null;
 };
+
+/** Lo que se guarda del cierre en el service/urgencia finalizado (sin tarifas ni importes). */
+export const closingRecord = (closingState, tamboDoc = null) => ({
+    trips: closingState.trips,
+    hours: closingState.hours,
+    peopleCount: closingState.peopleCount,
+    laborHours: laborHours(closingState),
+    distanceKmUsed: typeof tamboDoc?.distanceKm === 'number' ? tamboDoc.distanceKm : null,
+    pendings: (closingState.pendings || []).map((p) => ({ ...p, text: String(p.text).trim() })),
+    resolvedPendingIds: closingState.resolvedPendingIds || [],
+    photos: closingState.photos || [],
+    notes: String(closingState.notes || '').trim(),
+});

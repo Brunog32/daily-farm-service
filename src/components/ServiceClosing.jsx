@@ -13,7 +13,8 @@ const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('es-AR') : '');
  * - onChange(patch): mezcla `patch` en el cierre
  * - tamboPendings: pendientes abiertos del establecimiento (de services anteriores)
  */
-const ServiceClosing = ({ serviceId, closing, onChange, errors = {}, tamboPendings = [], user, isAdmin, onDeletePhoto }) => {
+const ServiceClosing = ({ serviceId, closing, onChange, errors = {}, tamboPendings = [], user, isAdmin, onDeletePhoto, kind = 'service' }) => {
+    const noun = kind === 'urgencia' ? 'la urgencia' : 'el service';
     const resolved = new Set(closing.resolvedPendingIds || []);
     const hh = laborHours(closing);
 
@@ -29,10 +30,10 @@ const ServiceClosing = ({ serviceId, closing, onChange, errors = {}, tamboPendin
                 <section className="s1-card accent">
                     <header>
                         <AlertTriangle size={18} />
-                        <h3>Pendientes del service anterior</h3>
+                        <h3>Pendientes anteriores</h3>
                         <span className="s1-chip warn">{tamboPendings.length - tamboPendings.filter((p) => resolved.has(p.id)).length} abiertos</span>
                     </header>
-                    <p className="s1-muted">Marcá los que resolviste hoy. Se cierran al finalizar el service.</p>
+                    <p className="s1-muted">Marcá los que resolviste hoy. {`Se cierran al finalizar ${noun}.`}</p>
                     <PendingList
                         items={tamboPendings.map((p) => ({
                             id: p.id,
@@ -67,11 +68,11 @@ const ServiceClosing = ({ serviceId, closing, onChange, errors = {}, tamboPendin
             </section>
 
             <section className="s1-card">
-                <header><ClipboardList size={18} /><h3>Pendientes para el próximo service</h3></header>
+                <header><ClipboardList size={18} /><h3>Pendientes para la próxima visita</h3></header>
                 {errors.pendings && <p className="s1-error">{errors.pendings}</p>}
                 <PendingList
                     items={closing.pendings || []}
-                    emptyText="Sin pendientes. Si quedó algo por hacer, anotalo acá y aparece en el próximo service."
+                    emptyText="Sin pendientes. Si quedó algo por hacer, anotalo acá y aparece en la próxima visita (service o urgencia)."
                     onAdd={(text) => onChange({ pendings: [...(closing.pendings || []), newPending(text, user)] })}
                     onEdit={(id, text) => onChange({ pendings: closing.pendings.map((p) => (p.id === id ? { ...p, text } : p)) })}
                     onRemove={(id) => onChange({ pendings: closing.pendings.filter((p) => p.id !== id) })}
@@ -93,7 +94,7 @@ const ServiceClosing = ({ serviceId, closing, onChange, errors = {}, tamboPendin
                     }}
                 />
                 <PhotoCapture
-                    entity="services"
+                    entity={kind === 'urgencia' ? 'urgencias' : 'services'}
                     entityId={serviceId}
                     uploadedBy={user}
                     onAdded={(refs) => onChange({ photos: [...(closing.photos || []), ...refs] })}
@@ -108,7 +109,7 @@ const ServiceClosing = ({ serviceId, closing, onChange, errors = {}, tamboPendin
                     placeholder="Opcional"
                     value={closing.notes || ''}
                     onChange={(e) => onChange({ notes: e.target.value })}
-                    aria-label="Observaciones del service"
+                    aria-label={`Observaciones de ${noun}`}
                 />
             </section>
         </div>

@@ -77,3 +77,13 @@ describe('closingSummary', () => {
     });
     it('service viejo: null', () => expect(closingSummary(undefined)).toBeNull());
 });
+
+describe('closingRecord', () => {
+    it('arma lo que se guarda, con la distancia del tambo y textos limpios', async () => {
+        const { closingRecord } = await import('./serviceClosing');
+        const r = closingRecord({ trips: 1, hours: 2.5, peopleCount: 2, pendings: [{ id: 'a', text: ' x ' }], notes: ' n ' }, { distanceKm: 120 });
+        expect(r).toMatchObject({ trips: 1, hours: 2.5, peopleCount: 2, laborHours: 5, distanceKmUsed: 120, notes: 'n', photos: [], resolvedPendingIds: [] });
+        expect(r.pendings[0].text).toBe('x');
+        expect(closingRecord({ trips: 0, hours: 1, peopleCount: 1 }).distanceKmUsed).toBe(null);
+    });
+});
