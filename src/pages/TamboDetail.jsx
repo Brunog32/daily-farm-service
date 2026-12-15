@@ -144,7 +144,7 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
 
     const start = () => {
         setForm({
-            locality: tambo.locality || tambo.location || '', province: tambo.province || '',
+            locality: tambo.locality || tambo.location || '',
             lat: tambo.geo?.lat ?? '', lng: tambo.geo?.lng ?? '', distanceKm: tambo.distanceKm ?? '',
         });
         setErrors({});
@@ -176,7 +176,7 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
         if (Object.keys(errs).length) return setErrors(errs);
         // Sin await: en el campo puede no haber señal; Firestore lo guarda local y lo sube al volver.
         updateTambo(tambo.id, {
-            locality: form.locality.trim(), province: form.province.trim(), geo: geo.value,
+            locality: form.locality.trim(), geo: geo.value,
             geoUpdatedBy: userName, geoUpdatedAt: new Date().toISOString(),
             ...(isAdmin ? { distanceKm: dist.value } : {}),
             ...(form.locality.trim() ? { location: form.locality.trim() } : {}),
@@ -189,7 +189,6 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
             <form className="s1-form s1-card" onSubmit={save}>
                 <div className="s1-grid-2">
                     <div className="s1-field"><label htmlFor="u-loc">Localidad</label><input id="u-loc" value={form.locality} onChange={set('locality')} /></div>
-                    <div className="s1-field"><label htmlFor="u-prov">Provincia</label><input id="u-prov" value={form.province} onChange={set('province')} /></div>
                     <div className={`s1-field ${errors.lat ? 'has-error' : ''}`}>
                         <label htmlFor="u-lat">Latitud</label>
                         <input id="u-lat" inputMode="decimal" value={form.lat} onChange={set('lat')} placeholder="-31.420000" />
@@ -234,7 +233,6 @@ const UbicacionTab = ({ tambo, canEdit, isAdmin, userName }) => {
             </header>
             <dl className="s1-dl">
                 <dt>Localidad</dt><Value>{tambo.locality || tambo.location}</Value>
-                <dt>Provincia</dt><Value>{tambo.province}</Value>
                 <dt>Coordenadas</dt><Value>{tambo.geo ? `${tambo.geo.lat}, ${tambo.geo.lng}` : null}</Value>
                 <dt>Distancia</dt><Value>{tambo.distanceKm != null ? `${String(tambo.distanceKm).replace('.', ',')} km` : null}</Value>
                 {tambo.geoUpdatedBy && <><dt>Cargada por</dt><Value>{`${tambo.geoUpdatedBy} · ${fmtDate(tambo.geoUpdatedAt)}`}</Value></>}
