@@ -4,7 +4,9 @@ import { useServices } from '../hooks/useServices';
 import { useChecklists } from '../hooks/useChecklists';
 import { exportServiceToExcel, getServiceExcelBase64 } from '../utils/exporter';
 import { collection, getDocs, query, where } from 'firebase/firestore';
+import { componentsToSpecs } from '../domain/components';
 import { db } from '../services/firebase';
+import ClosingSummary from '../components/ClosingSummary';
 
 const Services = () => {
     const [serviceType, setServiceType] = useState('service');
@@ -50,23 +52,26 @@ const Services = () => {
     }, []);
 
     const loadTamboSpecs = async (tamboId) => {
-        if (!tamboId) return null;
+        if (!tamboId) return { specs: null, parts: [] };
         try {
-            const snap = await getDocs(query(collection(db, 'tambo_templates'), where('tamboId', '==', tamboId)));
-            if (snap.empty) return null;
-            const templateData = snap.docs[0].data();
-            if (!templateData.specs) return null;
+            const [snap, comps] = await Promise.all([
+                getDocs(query(collection(db, 'tambo_templates'), where('tamboId', '==', tamboId))),
+                getDocs(collection(db, 'tambos', tamboId, 'components')).catch(() => null),
+            ]);
             const merged = {};
-            Object.values(templateData.specs).forEach(sheetData => {
+            const templateData = snap.empty ? null : snap.docs[0].data();
+            Object.values(templateData?.specs || {}).forEach(sheetData => {
                 if (Array.isArray(sheetData)) {
                     sheetData.forEach(({ label, value }) => { merged[label] = value; });
                 } else {
                     Object.assign(merged, sheetData);
                 }
             });
-            return merged;
+            // Lo editado en la app sobre cada componente gana sobre la planilla.
+            const parts = comps ? comps.docs.map((d) => d.data()) : [];
+            return { specs: componentsToSpecs(parts, Object.keys(merged).length ? merged : null), parts };
         } catch {
-            return null;
+            return { specs: null, parts: [] };
         }
     };
 
@@ -75,8 +80,8 @@ const Services = () => {
             if (!service) return;
             const userData = usersMap[service.operator?.toLowerCase() || ''];
             const resolvedName = userData ? userData.fullName : service.operator;
-            const tamboSpecs = await loadTamboSpecs(service.tamboId);
-            await exportServiceToExcel(service, checklists, resolvedName, tamboSpecs);
+            const { specs, parts } = await loadTamboSpecs(service.tamboId);
+            await exportServiceToExcel(service, checklists, resolvedName, specs, parts);
         } catch (err) {
             console.error('Error in export:', err);
             alert('Error descargando el archivo Excel.');
@@ -89,10 +94,10 @@ const Services = () => {
             const webAppUrl = 'https://script.google.com/macros/s/AKfycbzUMyDRuVFPIFQ1k4iPNxgpfId7iBaeO37Xnm0aygR-RiDg-ysrOOhH_W91wvKLOLkXHA/exec';
             const userData = usersMap[service.operator?.toLowerCase()];
             const resolvedName = userData ? userData.fullName : service.operator;
-            const tamboSpecs = await loadTamboSpecs(service.tamboId);
+            const { specs: tamboSpecs, parts: tamboParts } = await loadTamboSpecs(service.tamboId);
 
             setIsUploading(true);
-            const { base64, filename } = await getServiceExcelBase64(service, checklists, resolvedName, tamboSpecs);
+            const { base64, filename } = await getServiceExcelBase64(service, checklists, resolvedName, tamboSpecs, tamboParts);
 
             const response = await fetch(webAppUrl, {
                 method: 'POST',
@@ -261,6 +266,7 @@ const Services = () => {
                                         <div>
                                             <div className="chrono-date">{service.date}</div>
                                             <div className="chrono-time">FIN: {service.endTime || service.startTime}</div>
+                                            <ClosingSummary closing={service.closing} />
                                         </div>
                                     </div>
                                 </td>
@@ -326,6 +332,7 @@ const Services = () => {
                                 <Calendar size={14} className="text-slate-400" />
                                 <span>{service.date} • FIN: {service.endTime || service.startTime}</span>
                             </div>
+                            <ClosingSummary closing={service.closing} />
 
                             <div className="mobile-operator-row">
                                 {(() => {

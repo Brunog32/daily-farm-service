@@ -1,4 +1,5 @@
 import { Check, X, Minus } from 'lucide-react';
+import { isPerTamboItem, componentValueText } from '../domain/itemInfo';
 
 const SpecBadge = ({ value }) => (
   <span style={{
@@ -23,7 +24,7 @@ const isSubsectionItem = (item) =>
   (typeof item === 'string' && item.trim().endsWith(':')) ||
   (typeof item === 'object' && item !== null && item.subsection === true);
 
-const Checklist = ({ title, items, values, onChange, tamboSpecs }) => {
+const Checklist = ({ title, items, values, onChange, tamboSpecs, tamboParts = [] }) => {
   let itemCounter = 0;
 
   return (
@@ -36,6 +37,9 @@ const Checklist = ({ title, items, values, onChange, tamboSpecs }) => {
           const specValue = specKey && tamboSpecs ? tamboSpecs[specKey] : null;
           const hasSpecValue = !!(specValue && String(specValue).trim());
           const isDynamic = !!specKey;
+          // Ítems "según tambo" (sin valor de planilla): el recuadro muestra el valor cargado en el establecimiento.
+          const isPerTambo = !isDynamic && isPerTamboItem(item);
+          const itemValue = isPerTambo ? componentValueText(item, tamboParts) : '';
           const status = values[index] || null;
           const currentText = values[`${index}_text`] || '';
 
@@ -188,6 +192,21 @@ const Checklist = ({ title, items, values, onChange, tamboSpecs }) => {
                 <div className="row-number-pill">{itemCounter}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span className="row-text-main">{itemName}</span>
+                  {isPerTambo && (
+                    <div style={{ marginTop: '4px' }}>
+                      {itemValue ? (
+                        <SpecBadge value={itemValue} />
+                      ) : (
+                        <input
+                          type="text"
+                          className="dynamic-text-input"
+                          placeholder="Sin valor en el establecimiento, escriba el valor"
+                          value={currentText}
+                          onChange={(e) => onChange(`${index}_text`, e.target.value)}
+                        />
+                      )}
+                    </div>
+                  )}
                   {isDynamic && (
                     <div style={{ marginTop: '4px' }}>
                       {hasSpecValue ? (

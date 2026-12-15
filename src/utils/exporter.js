@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { CHECKLIST_SECTIONS } from '../constants/checklists';
+import { isPerTamboItem, componentValueText } from '../domain/itemInfo';
 
 /**
  * Genera un archivo XLSX robusto con múltiples hojas desde los datos del service.
@@ -16,7 +17,7 @@ import { CHECKLIST_SECTIONS } from '../constants/checklists';
  * @param {String} resolvedOperatorName
  * @returns {Workbook}
  */
-const generateServiceWorkbook = (serviceData, allChecklists = null, resolvedOperatorName = null, tamboSpecs = null) => {
+const generateServiceWorkbook = (serviceData, allChecklists = null, resolvedOperatorName = null, tamboSpecs = null, tamboParts = []) => {
     const workbook = new ExcelJS.Workbook();
     const summarySheet = workbook.addWorksheet('RESUMEN GENERAL');
 
@@ -57,6 +58,19 @@ const generateServiceWorkbook = (serviceData, allChecklists = null, resolvedOper
     summarySheet.addRow(['ID REPORTE:', serviceData.id]);
     summarySheet.addRow(['HORA INICIO:', serviceData.startTime]);
     summarySheet.addRow(['HORA FIN:', serviceData.endTime || '-']);
+
+    // Cierre del service (M9). Services viejos sin cierre: "—".
+    const c = serviceData.closing;
+    const dash = (v) => (v === null || v === undefined || v === '' ? '—' : v);
+    summarySheet.addRow(['MOVILIDAD (VIAJES):', dash(c?.trips)]);
+    summarySheet.addRow(['HORAS:', dash(c?.hours)]);
+    summarySheet.addRow(['PERSONAS:', dash(c?.peopleCount)]);
+    summarySheet.addRow(['HORAS-HOMBRE:', dash(c?.laborHours)]);
+    summarySheet.addRow(['FOTOS:', c ? (c.photos || []).length : '—']);
+    const pendings = (c?.pendings || []).filter((p) => String(p.text || '').trim());
+    summarySheet.addRow(['PENDIENTES:', c ? pendings.length : '—']);
+    pendings.forEach((p) => summarySheet.addRow(['', `• ${p.text}`]));
+    if (c?.notes) summarySheet.addRow(['OBSERVACIONES:', c.notes]);
     summarySheet.addRow([]);
 
     summarySheet.addRow(['PROTOCOLOS INCLUIDOS EN ESTE ARCHIVO:']).font = { bold: true };
@@ -104,7 +118,8 @@ const generateServiceWorkbook = (serviceData, allChecklists = null, resolvedOper
         // Resuelve el valor de planilla para ítems dinámicos
         const resolveSpecValue = (item, textFallback) => {
             const specKey = typeof item === 'object' && item !== null ? item.specKey : null;
-            if (!specKey) return null;
+            // Ítems "según tambo": valor del establecimiento, o lo que escribió el técnico.
+            if (!specKey) return isPerTamboItem(item) ? (componentValueText(item, tamboParts) || textFallback || null) : null;
             if (tamboSpecs && tamboSpecs[specKey] && String(tamboSpecs[specKey]).trim()) {
                 return String(tamboSpecs[specKey]).trim();
             }
@@ -239,8 +254,8 @@ const generateServiceWorkbook = (serviceData, allChecklists = null, resolvedOper
 /**
  * Genera y descarga directamente un archivo XLSX desde los datos del service.
  */
-export const exportServiceToExcel = async (serviceData, allChecklists = null, resolvedOperatorName = null, tamboSpecs = null) => {
-    const workbook = generateServiceWorkbook(serviceData, allChecklists, resolvedOperatorName, tamboSpecs);
+export const exportServiceToExcel = async (serviceData, allChecklists = null, resolvedOperatorName = null, tamboSpecs = null, tamboParts = []) => {
+    const workbook = generateServiceWorkbook(serviceData, allChecklists, resolvedOperatorName, tamboSpecs, tamboParts);
 
     // --- DESCARGA / COMPARTIR ---
     const buffer = await workbook.xlsx.writeBuffer();
@@ -287,8 +302,8 @@ export const exportServiceToExcel = async (serviceData, allChecklists = null, re
 /**
  * Genera y codifica en Base64 el archivo Excel para subir a Drive u otra API.
  */
-export const getServiceExcelBase64 = async (serviceData, allChecklists = null, resolvedOperatorName = null, tamboSpecs = null) => {
-    const workbook = generateServiceWorkbook(serviceData, allChecklists, resolvedOperatorName, tamboSpecs);
+export const getServiceExcelBase64 = async (serviceData, allChecklists = null, resolvedOperatorName = null, tamboSpecs = null, tamboParts = []) => {
+    const workbook = generateServiceWorkbook(serviceData, allChecklists, resolvedOperatorName, tamboSpecs, tamboParts);
     const buffer = await workbook.xlsx.writeBuffer();
 
     // Convert ArrayBuffer to Base64

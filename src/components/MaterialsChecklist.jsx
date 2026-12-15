@@ -1,6 +1,7 @@
 import { Package } from 'lucide-react';
+import { isPerTamboItem, componentValueText } from '../domain/itemInfo';
 
-const MaterialsChecklist = ({ items, values, onChange, tamboSpecs }) => {
+const MaterialsChecklist = ({ items, values, onChange, tamboSpecs, tamboParts = [] }) => {
   return (
     <div className="materials-container">
       <div className="materials-list flex flex-col gap-4">
@@ -11,6 +12,9 @@ const MaterialsChecklist = ({ items, values, onChange, tamboSpecs }) => {
           const specValue = specKey && tamboSpecs ? tamboSpecs[specKey] : null;
           const hasSpecValue = !!(specValue && String(specValue).trim());
           const isDynamic = !!specKey;
+          // Ítems "según tambo" (sin valor de planilla): el recuadro muestra el valor cargado en el establecimiento.
+          const isPerTambo = !isDynamic && isPerTamboItem(item);
+          const itemValue = isPerTambo ? componentValueText(item, tamboParts) : '';
 
           const currentValue = values[index] || 0;
           const currentText = values[`${index}_text`] || '';
@@ -32,11 +36,26 @@ const MaterialsChecklist = ({ items, values, onChange, tamboSpecs }) => {
           return (
             <div key={index} className="material-row-refined animate-fade-in shadow-soft">
               <div className="material-info-part">
-                <div className="icon-badge-centered" style={{ background: isDynamic ? '#fefce8' : '#f8f9fa' }}>
-                  <Package size={20} className={isDynamic ? 'text-amber-400' : 'text-slate-300'} />
+                <div className="icon-badge-centered" style={{ background: isDynamic || isPerTambo ? '#fefce8' : '#f8f9fa' }}>
+                  <Package size={20} className={isDynamic || isPerTambo ? 'text-amber-400' : 'text-slate-300'} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <h4 className="material-name-heading">{itemName}</h4>
+                  <h4 className="material-name-heading">
+                    {itemName}
+                  </h4>
+                  {isPerTambo && (
+                    itemValue ? (
+                      <span className="material-spec-badge">{itemValue}</span>
+                    ) : (
+                      <input
+                        type="text"
+                        className="dynamic-text-input"
+                        placeholder="Sin valor en el establecimiento, escriba el valor"
+                        value={currentText}
+                        onChange={(e) => onChange(`${index}_text`, e.target.value)}
+                      />
+                    )
+                  )}
                   {isDynamic && (
                     showTextInput ? (
                       <input

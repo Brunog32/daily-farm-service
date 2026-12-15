@@ -1,0 +1,53 @@
+name: CI
+
+# En cada PR y push: tests unitarios, tests de reglas en el emulador y build.
+# Deploy a dev al mergear a main (solo si existe el secreto FIREBASE_SERVICE_ACCOUNT_DEV).
+# Producción NO se despliega desde acá: sigue siendo manual (npm run deploy:prod) hasta que Bruno decida.
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: "Lint (informativo, hay errores previos a S0)"
+        run: npm run lint
+        continue-on-error: true
+      - run: npm test
+      - run: npm run test:rules
+      - run: npm run build
+
+  deploy-dev:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEV }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.SA != ''
+      - uses: actions/setup-node@v4
+        if: env.SA != ''
+        with:
+          node-version: 22
+          cache: npm
+      - name: Deploy a dairy-farm-service-dev
+        if: env.SA != ''
+        run: |
+          npm ci
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "${{ secrets.ENV_DEVELOPMENT }}" > .env.development
+          npm run deploy:dev

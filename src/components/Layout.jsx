@@ -1,7 +1,10 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ClipboardList, Factory, History, Settings, LogOut, Search, Bell, User, ChevronLeft, Play, Wifi, WifiOff, AlertTriangle } from 'lucide-react';
+import { ClipboardList, Factory, History, Settings, LogOut, Search, Bell, User, ChevronLeft, Play, Wifi, WifiOff, AlertTriangle, Users } from 'lucide-react';
 import { Cow } from './Icons';
 import { useEffect, useState } from 'react';
+import { logout } from '../services/session';
+import { getPendingPhotos } from '../services/photos';
+import UploadQueueBadge from './UploadQueueBadge';
 
 const Layout = () => {
   const location = useLocation();
@@ -40,8 +43,10 @@ const Layout = () => {
       alert('No puedes cerrar sesión sin conexión a internet. Los datos pendientes podrían perderse.');
       return;
     }
-    localStorage.removeItem('df_user');
-    navigate('/login');
+    getPendingPhotos().catch(() => []).then((pending) => {
+      if (pending.length && !window.confirm(`Hay ${pending.length} ${pending.length === 1 ? 'foto' : 'fotos'} sin subir en este dispositivo. Si cerrás sesión se suben igual la próxima vez que entres acá. ¿Cerrar sesión de todos modos?`)) return;
+      logout().finally(() => navigate('/login'));
+    });
   };
 
   const NavItem = ({ to, icon: Icon, label }) => (
@@ -57,7 +62,9 @@ const Layout = () => {
   const getPageTitle = () => {
     const path = location.pathname;
     if (path.includes('/service-execution') || path.includes('/service-flow')) return 'Ejecución de Service';
+    if (/^\/tambos\/.+/.test(path)) return 'Establecimiento';
     if (path.startsWith('/tambos')) return 'Gestión de Tambos';
+    if (path.startsWith('/clientes')) return 'Clientes';
     if (path.startsWith('/checklists')) return 'Plantillas';
     if (path.startsWith('/services-hub') || path.startsWith('/urgencia-flow')) return 'Services y Urgencias';
     if (path.startsWith('/services')) return 'Historial';
@@ -66,7 +73,7 @@ const Layout = () => {
   };
 
   const isMainHubPage = () => {
-    const mainPaths = ['/tambos', '/checklists', '/services-hub', '/services', '/settings'];
+    const mainPaths = ['/tambos', '/checklists', '/services-hub', '/services', '/settings', '/clientes'];
     return mainPaths.includes(location.pathname);
   };
 
@@ -90,7 +97,10 @@ const Layout = () => {
           <NavItem to="/services" icon={History} label="Historial" />
           <div className="divider" />
           {currentUser && currentUser.role === 'admin' && (
-            <NavItem to="/settings" icon={Settings} label="Administración" />
+            <>
+              <NavItem to="/clientes" icon={Users} label="Clientes" />
+              <NavItem to="/settings" icon={Settings} label="Administración" />
+            </>
           )}
         </nav>
 
@@ -124,6 +134,7 @@ const Layout = () => {
                 <span className="mobile-hidden">Modo Offline</span>
               </div>
             )}
+            <UploadQueueBadge />
             <div id="header-portal-action"></div>
             <div className="user-area" style={{ borderLeft: 'none', paddingLeft: 0 }}>
               <div className="user-info-text text-right mobile-hidden" style={{ marginRight: '24px' }}>

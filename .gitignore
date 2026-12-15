@@ -25,3 +25,8 @@ dist-ssr
 
 venv
 
+
+# Firebase env (no subir; usar .env.example como plantilla)
+.env
+.env.development
+.env.production

@@ -1,13 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Save, CheckCircle2, Box, Zap, Snowflake, Utensils, Droplets, Gauge, ShieldAlert, Activity, Layers, ClipboardCheck, AlertTriangle, X, Minus } from 'lucide-react';
+import { Save, CheckCircle2, Box, Zap, Snowflake, Utensils, Droplets, Gauge, ShieldAlert, Activity, Layers, ClipboardCheck, AlertTriangle, X, Minus, Flag } from 'lucide-react';
 import { useDraftService } from '../hooks/useDraftService';
 import { useServices } from '../hooks/useServices';
 import { useChecklists } from '../hooks/useChecklists';
 import Checklist from '../components/Checklist';
 import MaterialsChecklist from '../components/MaterialsChecklist';
 import { exportServiceToExcel } from '../utils/exporter';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../services/firebase';
+import { watchComponents, watchPendings, persistServicePendings } from '../services/tambosData';
+import { deletePhoto } from '../services/photos';
+import { getCachedUser } from '../services/session';
+import ServiceClosing from '../components/ServiceClosing';
+import { emptyClosing, validateClosing, closingRecord } from '../domain/serviceClosing';
 
 const STAGE_KEYS = {
     'URGENCIAS': 'urgencia'
@@ -16,7 +23,7 @@ const STAGE_KEYS = {
 const UrgenciaWorkflow = () => {
     const { serviceId } = useParams();
     const navigate = useNavigate();
-    const { getDraftById, updateStageData, deleteDraft, loading: draftsLoading } = useDraftService('urgencia');
+    const { getDraftById, updateStageData, updateServiceDraft, deleteDraft, loading: draftsLoading } = useDraftService('urgencia');
     const { addService } = useServices('urgencia');
     const { checklists, loading: loadingChecklists } = useChecklists();
 
@@ -41,6 +48,51 @@ const UrgenciaWorkflow = () => {
             navigate('/urgencias-hub');
         }
     }, [serviceId, draftsLoading]);
+
+    // M5: componentes del tambo (instalaciones) para el (i) de los ítems "según tambo".
+    // Cierre (criterio provisorio hasta la respuesta del cliente, pregunta 27): igual que el service.
+    const [tamboParts, setTamboParts] = useState([]);
+    const [tamboPendings, setTamboPendings] = useState([]);
+    const [tamboDoc, setTamboDoc] = useState(null);
+    const [closingErrors, setClosingErrors] = useState({});
+    const closingTimer = useRef(null);
+    const pendingClosing = useRef(null);
+    const currentUser = getCachedUser();
+    const tamboId = draft?.tamboId;
+    useEffect(() => {
+        if (!tamboId) return undefined;
+        getDoc(doc(db, 'tambos', tamboId)).then((s) => setTamboDoc(s.exists() ? s.data() : null)).catch(() => {});
+        const u1 = watchComponents(tamboId, setTamboParts);
+        const u2 = watchPendings(tamboId, (all) => setTamboPendings(all.filter((p) => p.status === 'open')));
+        return () => { u1(); u2(); };
+    }, [tamboId]);
+
+    const flushClosing = () => {
+        if (closingTimer.current) clearTimeout(closingTimer.current);
+        closingTimer.current = null;
+        if (pendingClosing.current) {
+            updateServiceDraft(serviceId, { closing: pendingClosing.current });
+            pendingClosing.current = null;
+        }
+    };
+    useEffect(() => () => flushClosing(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const updateClosing = (patch) => {
+        setDraft((prev) => {
+            const closing = { ...emptyClosing(), ...(prev.closing || {}), ...patch };
+            pendingClosing.current = closing;
+            return { ...prev, closing };
+        });
+        if (closingTimer.current) clearTimeout(closingTimer.current);
+        closingTimer.current = setTimeout(flushClosing, 800);
+        if (Object.keys(closingErrors).length) {
+            setClosingErrors((prev) => {
+                const next = { ...prev };
+                Object.keys(patch).forEach((k) => delete next[k]);
+                return next;
+            });
+        }
+    };
 
     useEffect(() => {
         if (!loadingChecklists && checklists.length > 0) {
@@ -90,6 +142,15 @@ const UrgenciaWorkflow = () => {
     };
 
     const handleFinish = async () => {
+        const closingState = { ...emptyClosing(), ...(draft.closing || {}) };
+        const check = validateClosing(closingState);
+        if (!check.ok) {
+            setClosingErrors(check.errors);
+            setActiveGroup('CLOSING');
+            showToast('Completá el cierre: movilidad, horas y personas.', 'error');
+            return;
+        }
+        flushClosing();
         setIsSaving(true);
 
         try {
@@ -107,7 +168,10 @@ const UrgenciaWorkflow = () => {
                 endTime: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
                 sections: allSections,
                 status: 'completado',
-                type: 'urgencia'
+                type: 'urgencia',
+                draftId: draft.id,
+                closing: closingRecord(closingState, tamboDoc),
+                ...(tamboDoc?.clientId ? { clientId: tamboDoc.clientId } : {}),
             };
 
             const userStorage = localStorage.getItem('df_user');
@@ -116,7 +180,10 @@ const UrgenciaWorkflow = () => {
                 ? `${currentUser.name} ${currentUser.lastName}`
                 : draft.operator;
 
-            const savePromise = addService(serviceRecord);
+            // Mismo id que el borrador: las fotos ya están en photos/urgencias/{id} y un reintento no duplica.
+            const savePromise = addService(serviceRecord, draft.id);
+            persistServicePendings(draft.tamboId, draft.id, serviceRecord.closing)
+                .catch((err) => console.warn('Pendientes del tambo: se sincronizan después', err));
             if (navigator.onLine) {
                 try {
                     await Promise.race([
@@ -137,7 +204,7 @@ const UrgenciaWorkflow = () => {
             navigate('/services');
 
             setTimeout(() => {
-                exportServiceToExcel(serviceRecord, checklists, resolvedName).catch(err => {
+                exportServiceToExcel(serviceRecord, checklists, resolvedName, null, tamboParts).catch(err => {
                     console.log("Exportar archivo en background cancelado o con error:", err);
                 });
             }, 1000);
@@ -233,7 +300,8 @@ const UrgenciaWorkflow = () => {
 
             <div className="main-tabs-container">
                 {[
-                    { id: 'URGENCIAS', label: '1. Checklist', icon: <ClipboardCheck size={16} /> }
+                    { id: 'URGENCIAS', label: '1. Checklist', icon: <ClipboardCheck size={16} /> },
+                    { id: 'CLOSING', label: '2. Cierre', icon: <Flag size={16} /> }
                 ].map(tab => (
                     <button
                         key={tab.id}
@@ -246,6 +314,26 @@ const UrgenciaWorkflow = () => {
                 ))}
             </div>
 
+            {activeGroup !== 'CLOSING' && tamboPendings.length > 0 && (
+                <button type="button" className="s1-banner warn s1-banner-btn" onClick={() => setActiveGroup('CLOSING')}>
+                    <AlertTriangle size={16} />
+                    <span>Este tambo tiene {tamboPendings.length} {tamboPendings.length === 1 ? 'pendiente abierto' : 'pendientes abiertos'}. Revisalos en Cierre.</span>
+                </button>
+            )}
+
+            {activeGroup === 'CLOSING' ? (
+                <ServiceClosing
+                    kind="urgencia"
+                    serviceId={draft.id}
+                    closing={{ ...emptyClosing(), ...(draft.closing || {}) }}
+                    onChange={updateClosing}
+                    errors={closingErrors}
+                    tamboPendings={tamboPendings}
+                    user={currentUser?.username || draft.operator}
+                    isAdmin={currentUser?.role === 'admin'}
+                    onDeletePhoto={(photo) => deletePhoto(photo).catch((e) => console.warn('No se pudo borrar la foto', e))}
+                />
+            ) : (
             <div className="execution-layout">
 
                 <div className="sidebar-checklists">
@@ -372,6 +460,7 @@ const UrgenciaWorkflow = () => {
                                 <Checklist
                                     title={activeSection.title}
                                     items={activeSection.items}
+                                    tamboParts={tamboParts}
                                     values={draft[STAGE_KEYS[activeGroup]]?.data?.sections[activeSection.id] || {}}
                                     onChange={(idxOrObj, val) => {
                                         if (typeof idxOrObj === 'object') {
@@ -390,6 +479,7 @@ const UrgenciaWorkflow = () => {
                     )}
                 </div>
             </div>
+            )}
 
             {toast.show && createPortal(
                 <div className={`toast-portal-v9 ${toast.type}`}>
@@ -474,7 +564,7 @@ const UrgenciaWorkflow = () => {
                     .execution-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
                     .btn-sm { height: 44px !important; width: 100%; border-radius: 12px !important; font-size: 12px !important; }
                     
-                    .main-tabs-container { width: 100%; display: grid; grid-template-columns: 1fr; }
+                    .main-tabs-container { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
                     .group-tab-btn { padding: 12px 10px; font-size: 12px; justify-content: center; }
                     
                     .execution-layout { flex-direction: column; }

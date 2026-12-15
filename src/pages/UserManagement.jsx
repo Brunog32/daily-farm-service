@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { User, Shield, Key, Trash2, Plus, Users, ShieldCheck, AtSign, RefreshCw, X, Save } from 'lucide-react';
-import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { resetChecklistsFromMaster } from '../services/seeder';
+import { createUser, setUserPassword, setUserActive } from '../services/usersAdmin';
 
 const UserManagement = () => {
     const [users, setUsers] = useState([]);
@@ -34,7 +35,8 @@ const UserManagement = () => {
         try {
             const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'));
             const snap = await getDocs(q);
-            setUsers(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+            // Los dados de baja no se borran (active: false): se ocultan del listado.
+            setUsers(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.active !== false));
         } catch (err) {
             console.error('Error fetching users:', err);
         } finally {
@@ -49,10 +51,9 @@ const UserManagement = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            await addDoc(collection(db, 'users'), {
+            await createUser({
                 ...formData,
                 username: formData.username.toLowerCase().trim(),
-                createdAt: new Date().toISOString()
             });
             setFormData({ name: '', lastName: '', username: '', password: '', role: 'operator' });
             setIsNewUserModalOpen(false);
@@ -66,9 +67,7 @@ const UserManagement = () => {
         e.preventDefault();
         if (!editingUser) return;
         try {
-            await updateDoc(doc(db, 'users', editingUser.id), {
-                password: passwordData.newPassword
-            });
+            await setUserPassword(editingUser.id, passwordData.newPassword);
             setEditingUser(null);
             setPasswordData({ newPassword: '' });
             fetchUsers();
@@ -78,12 +77,12 @@ const UserManagement = () => {
     }
 
     const handleDelete = async (id) => {
-        if (!confirm('¿Seguro que deseas eliminar este usuario?')) return;
+        if (!confirm('¿Seguro que deseas dar de baja este usuario? No podrá volver a ingresar.')) return;
         try {
-            await deleteDoc(doc(db, 'users', id));
+            await setUserActive(id, false);
             fetchUsers();
         } catch (err) {
-            alert('Error al eliminar: ' + err.message);
+            alert('Error al dar de baja: ' + err.message);
         }
     };
 
@@ -175,7 +174,7 @@ const UserManagement = () => {
                                                     <button onClick={() => setEditingUser(u)} className="icon-btn-pill edit-btn-jm" title="Cambiar Contraseña">
                                                         <Key size={18} />
                                                     </button>
-                                                    <button onClick={() => handleDelete(u.id)} className="icon-btn-pill not-ready text-red-400 hover:text-red-500 hover:bg-red-50" title="Eliminar Usuario">
+                                                    <button onClick={() => handleDelete(u.id)} className="icon-btn-pill not-ready text-red-400 hover:text-red-500 hover:bg-red-50" title="Dar de baja">
                                                         <Trash2 size={18} />
                                                     </button>
                                                 </div>
