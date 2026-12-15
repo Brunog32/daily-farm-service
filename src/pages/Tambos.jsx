@@ -1,4 +1,18 @@
 import { Plus, Play, Edit, Search, Factory, MoreVertical, MapPin } from 'lucide-react';
+import { mapsUrl } from '../domain/geo';
+
+// Localidad del tambo: si tiene coordenadas cargadas abre Google Maps (pestaña nueva); si no, es solo texto.
+const TamboPlace = ({ tambo, empty, iconSize, iconClass }) => {
+    const text = tambo.locality || tambo.location || empty;
+    const url = mapsUrl({ geo: tambo.geo });
+    if (!url) return <><MapPin size={iconSize} className={iconClass} /><span>{text}</span></>;
+    return (
+        <a href={url} target="_blank" rel="noopener noreferrer" className="tambo-place-link"
+            onClick={(e) => e.stopPropagation()} title="Abrir en Google Maps" aria-label={`${text}: abrir en Google Maps`}>
+            <MapPin size={iconSize} /><span>{text}</span>
+        </a>
+    );
+};
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTambos } from '../hooks/useTambos';
@@ -105,8 +119,7 @@ const Tambos = () => {
                                 </td>
                                 <td className="location-col-td">
                                     <div className="flex items-center gap-3 text-slate-500 font-bold text-xs uppercase tracking-tight">
-                                        <MapPin size={14} className="text-slate-200" />
-                                        {tambo.locality || tambo.location || 'Sin localidad'}
+                                        <TamboPlace tambo={tambo} empty="Sin localidad" iconSize={14} iconClass="text-slate-200" />
                                     </div>
                                 </td>
                                 <td className="actions-col-td">
@@ -133,8 +146,7 @@ const Tambos = () => {
                             <div className="card-info">
                                 <h3 className="card-name">{tambo.name}</h3>
                                 <div className="card-location">
-                                    <MapPin size={12} />
-                                    <span>{tambo.locality || tambo.location || 'Sin ubicación'}</span>
+                                    <TamboPlace tambo={tambo} empty="Sin ubicación" iconSize={12} />
                                 </div>
                                 <div className="card-client">{tamboClientLabel(tambo)}</div>
                             </div>

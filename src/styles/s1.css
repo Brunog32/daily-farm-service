@@ -241,3 +241,7 @@ a.s1-tambo-card:hover { border-color: #5558fa55; }
 .s1-info-part + .s1-info-part { border-top: 1px solid #e2e8f0; padding-top: 8px; }
 /* Cada fila del checklist anima con transform y arma su propio contexto de apilado: la fila con el (i) abierto va arriba de las siguientes. */
 .checklist-item-row:has(.s1-info-pop), .material-row-refined:has(.s1-info-pop) { position: relative; z-index: 50; }
+/* Lista de tambos: localidad con ubicación registrada → link a Google Maps */
+.tambo-place-link { display: inline-flex; align-items: center; gap: inherit; color: #5558fa; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; min-height: 32px; }
+.tambo-place-link:hover { color: #4447d1; }
+.tambo-place-link:focus-visible { outline: 2px solid #5558fa; outline-offset: 2px; border-radius: 4px; }
